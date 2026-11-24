@@ -1,7 +1,7 @@
 // More for the home page: quick tiles of what you played lately, mixes made from your top
 // artists, mood shortcuts for the DJ, recently played songs, new releases, your month so far
 // and the albums you saved.
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { useApp } from '@/lib/store'
 import { useQuery } from '@/lib/useQuery'
 import * as sp from '@/lib/spotify'
@@ -34,18 +34,20 @@ export function useEvenGrid(
   gap: number,
   rows: number,
   minCols = 2
-): { ref: React.RefObject<HTMLDivElement | null>; cols: number; show: number; slider: boolean } {
-  const ref = useRef<HTMLDivElement>(null)
+): { ref: (el: HTMLDivElement | null) => void; cols: number; show: number; slider: boolean } {
+  // a callback ref: the box may only appear after the first render (when the list arrives), and
+  // it has to be measured then, not just when the hook first runs
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
-    const el = ref.current
     if (!el) return
     const measure = (): void => setWidth(el.clientWidth)
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [el])
+  const ref = setEl
   const fit = Math.max(1, Math.floor((width + gap) / (minWidth + gap)))
   if (!width || fit < minCols) return { ref, cols: fit, show: count, slider: !!width }
   // fewer items than the rows could hold: fewer, wider columns so the rows still fill up
