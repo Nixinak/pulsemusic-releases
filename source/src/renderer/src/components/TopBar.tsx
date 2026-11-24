@@ -45,7 +45,8 @@ export function TopBar(): React.JSX.Element {
           <input
             ref={input}
             value={shown}
-            placeholder="Search songs, artists, people"
+            // closed, the field is narrow: the short word fits whole instead of a cut-off sentence
+            placeholder={route.name === 'search' ? 'Search songs, artists, people' : 'Search'}
             aria-label="Search"
             spellCheck={false}
             onFocus={() => route.name !== 'search' && navigate({ name: 'search' })}
@@ -55,6 +56,11 @@ export function TopBar(): React.JSX.Element {
             }}
             onKeyDown={(e) => e.key === 'Escape' && (e.target as HTMLInputElement).blur()}
           />
+          {route.name !== 'search' && (
+            <kbd className="search-pill__key" aria-hidden="true">
+              Ctrl F
+            </kbd>
+          )}
           {shown && (
             <button className="icon-btn icon-btn--sm" aria-label="Clear search" onClick={() => setQuery('')}>
               <CloseIcon size={15} />

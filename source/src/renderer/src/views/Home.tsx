@@ -2,6 +2,8 @@
 // loops forever), friends listening right now, the mixes made for you (Daily Mixes, Discover
 // Weekly…), your songs on repeat, new releases from the
 // artists you play, then your artists and playlists.
+import { openFinishTheLine } from '@/components/FinishTheLine'
+import { PlayIcon } from '@/components/Icons'
 import { Emo } from '@/components/Emoji'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { homePalette, setPagePalette } from '@/lib/colors'
@@ -207,6 +209,8 @@ export function Home(): React.JSX.Element {
         </section>
       )}
 
+      <GameBanner />
+
       <MoodRow />
 
       <RecentlyPlayed recent={recent.data?.items ?? []} />
@@ -236,5 +240,25 @@ export function Home(): React.JSX.Element {
 
       <SavedAlbums />
     </div>
+  )
+}
+
+/** Finish the Line, the lyrics game: a banner with lines of your own songs blurred behind it. */
+function GameBanner(): React.JSX.Element {
+  return (
+    <button className="gamebanner" onClick={openFinishTheLine}>
+      <span className="gamebanner__lines" aria-hidden="true">
+        <span>…and every night I</span>
+        <span className="is-blank">_____ ____</span>
+        <span>you finish the line</span>
+      </span>
+      <span className="gamebanner__text">
+        <b>Finish the Line</b>
+        <small>Your songs stop mid-line. Type the words that come next.</small>
+      </span>
+      <span className="btn btn--accent gamebanner__go">
+        <PlayIcon size={16} /> Play
+      </span>
+    </button>
   )
 }

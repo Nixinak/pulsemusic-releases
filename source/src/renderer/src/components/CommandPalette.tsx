@@ -1,21 +1,11 @@
 // Ctrl+K quick search: songs, artists, albums, your playlists, app pages, settings and actions.
+import { openFinishTheLine } from './FinishTheLine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { FontChoice, Settings } from '@shared/types'
 import { useApp, type Route } from '@/lib/store'
 import * as sp from '@/lib/spotify'
-import {
-  cycleRepeat,
-  nextTrack,
-  playContext,
-  playUris,
-  previousTrack,
-  setSleepTimer,
-  toggleLike,
-  togglePlay,
-  toggleShuffle,
-  usePlayer
-} from '@/lib/player'
+import { cycleRepeat, nextTrack, playContext, playUris, previousTrack, setSleepTimer, toggleLike, togglePlay, toggleShuffle, usePlayer } from '@/lib/player'
 import type { SearchResults } from '@/lib/types'
 import { startDj } from '@/lib/dj'
 import { Glass } from './Glass'
@@ -119,12 +109,30 @@ function useStaticItems(close: () => void): Item[] {
           close()
         }
       },
+      {
+        id: 'act:ftl',
+        group: 'Actions',
+        label: 'Play Finish the Line',
+        icon: <MicIcon size={18} />,
+        keywords: 'game lyrics quiz guess words',
+        run: () => {
+          openFinishTheLine()
+          close()
+        }
+      },
       { id: 'act:play', group: 'Actions', label: 'Play / pause', icon: <PlayIcon size={18} />, hint: 'Space', run: () => void togglePlay() },
       { id: 'act:next', group: 'Actions', label: 'Next song', keywords: 'skip', hint: 'Ctrl →', run: () => void nextTrack() },
       { id: 'act:prev', group: 'Actions', label: 'Previous song', keywords: 'back', hint: 'Ctrl ←', run: () => void previousTrack() },
       { id: 'act:shuffle', group: 'Actions', label: 'Shuffle on/off', run: () => void toggleShuffle() },
       { id: 'act:repeat', group: 'Actions', label: 'Repeat: next mode', keywords: 'loop', run: () => void cycleRepeat() },
-      { id: 'act:like', group: 'Actions', label: 'Like / unlike this song', keywords: 'heart save', icon: <HeartIcon size={18} />, run: () => void toggleLike() },
+      {
+        id: 'act:like',
+        group: 'Actions',
+        label: 'Like / unlike this song',
+        keywords: 'heart save',
+        icon: <HeartIcon size={18} />,
+        run: () => void toggleLike()
+      },
       {
         id: 'act:np',
         group: 'Actions',
@@ -162,10 +170,23 @@ function useStaticItems(close: () => void): Item[] {
         icon: <MoonIcon size={18} />,
         run: () => setSleepTimer('track')
       },
-      { id: 'sleep:off', group: 'Sleep timer', label: 'Turn the sleep timer off', keywords: 'sleep cancel', icon: <MoonIcon size={18} />, run: () => setSleepTimer(null) },
+      {
+        id: 'sleep:off',
+        group: 'Sleep timer',
+        label: 'Turn the sleep timer off',
+        keywords: 'sleep cancel',
+        icon: <MoonIcon size={18} />,
+        run: () => setSleepTimer(null)
+      },
       { id: 'set:dark', group: 'Settings', label: 'Theme: Dark', keywords: 'appearance mode', run: set({ theme: 'dark' }, 'Dark theme') },
       { id: 'set:light', group: 'Settings', label: 'Theme: Light', keywords: 'appearance mode', run: set({ theme: 'light' }, 'Light theme') },
-      { id: 'set:system', group: 'Settings', label: 'Theme: Match Windows', keywords: 'appearance mode system', run: set({ theme: 'system' }, 'Theme follows Windows') },
+      {
+        id: 'set:system',
+        group: 'Settings',
+        label: 'Theme: Match Windows',
+        keywords: 'appearance mode system',
+        run: set({ theme: 'system' }, 'Theme follows Windows')
+      },
       {
         id: 'set:glass',
         group: 'Settings',
@@ -178,7 +199,10 @@ function useStaticItems(close: () => void): Item[] {
         group: 'Settings',
         label: `Compact mode: ${settings.density === 'compact' ? 'off' : 'on'}`,
         keywords: 'density dense small spacing',
-        run: set({ density: settings.density === 'compact' ? 'comfortable' : 'compact' }, settings.density === 'compact' ? 'Comfortable spacing' : 'Compact mode on')
+        run: set(
+          { density: settings.density === 'compact' ? 'comfortable' : 'compact' },
+          settings.density === 'compact' ? 'Comfortable spacing' : 'Compact mode on'
+        )
       },
       {
         id: 'set:words',
@@ -468,7 +492,11 @@ export function CommandPalette(): React.JSX.Element {
                         onClick={(e) => runItem(it, e.shiftKey)}
                       >
                         <span className="cmd__icon">
-                          {it.image !== undefined ? <Cover src={it.image} size={36} radius={it.round ? 999 : 7} round={it.round} /> : (it.icon ?? <CommandIcon size={18} />)}
+                          {it.image !== undefined ? (
+                            <Cover src={it.image} size={36} radius={it.round ? 999 : 7} round={it.round} />
+                          ) : (
+                            (it.icon ?? <CommandIcon size={18} />)
+                          )}
                         </span>
                         <span className="cmd__text">
                           <span className="cmd__label">{it.label}</span>

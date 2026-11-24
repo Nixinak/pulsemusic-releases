@@ -1,4 +1,6 @@
-// Local profile: picture, cover, name, bio and rearrangeable blocks.
+// Your profile, laid out like everyone else's: the cover on top, your picture over its edge, the
+// name and numbers beside it, then tabs. Overview holds your profile song, this month in numbers
+// and your blocks (rearranged in Edit profile).
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
@@ -7,9 +9,9 @@ import { useApp, errorText } from '@/lib/store'
 import { useProfile, imageFileToDataUrl, newBlockId, pickImageFile, fileToWallImage } from '@/lib/profile'
 import { useQuery } from '@/lib/useQuery'
 import * as sp from '@/lib/spotify'
-import { playContext, playUris } from '@/lib/player'
+import { playContext, playUris, usePlayer } from '@/lib/player'
 import { prefetchArtist } from '@/lib/loaders'
-import { Cover, MediaCard, Toggle, usePagePalette, ShelfRow } from '@/components/common'
+import { Cover, EqBars, MediaCard, Skeleton, Toggle, usePagePalette, ShelfRow } from '@/components/common'
 import { ProfileLinks, ProfileSong, linkInfo, normaliseLink } from '@/components/ProfileExtras'
 import { BrandIcon } from '@/components/BrandIcons'
 import { Glass } from '@/components/Glass'
@@ -29,6 +31,8 @@ import { buildRecap, formatMinutes, type Recap } from '@/lib/recap'
 
 const spring = { type: 'spring' as const, stiffness: 320, damping: 30 }
 
+type MyTab = 'overview' | 'artists' | 'songs' | 'playlists'
+
 export function ProfileView(): React.JSX.Element {
   const me = useApp((s) => s.me)
   const playlists = useApp((s) => s.playlists)
@@ -39,6 +43,8 @@ export function ProfileView(): React.JSX.Element {
   const [sharing, setSharing] = useState(false)
   const [pickingSong, setPickingSong] = useState(false)
   const [linkText, setLinkText] = useState('')
+  const [tab, setTab] = useState<MyTab>('overview')
+  const navigate = useApp((s) => s.navigate)
   const month = useMonthRecap()
   const [server, setServer] = useState(false)
   useEffect(() => {
@@ -142,12 +148,24 @@ export function ProfileView(): React.JSX.Element {
     ])
   }
 
+  const tabs: { key: MyTab; label: string }[] = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'artists', label: 'Top artists' },
+    { key: 'songs', label: 'Top songs' },
+    { key: 'playlists', label: 'Playlists' }
+  ]
+  const shown: MyTab = editing ? 'overview' : tab
+  const mine = playlists.filter((p) => p.owner.id === me?.id || p.collaborative)
+
   return (
-    <div className={`profile ${editing ? 'is-editing' : ''}`}>
+    <div className={`profile profile--social profile--mine ${editing ? 'is-editing' : ''}`}>
       <header className="profile__hero">
         <div className="profile__banner bleed">
           {profile.banner ? (
             <motion.img key={profile.banner.slice(-40)} src={profile.banner} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} />
+          ) : avatar ? (
+            // no cover yet: your picture, large and soft, so the top of the page wears its colours
+            <img decoding="async" className="profile__banner-soft" src={avatar} alt="" />
           ) : (
             <div className="profile__banner-fallback" />
           )}
@@ -164,244 +182,296 @@ export function ProfileView(): React.JSX.Element {
           )}
         </div>
 
-        <div className="profile__id">
-          <motion.button
-            className="profile__avatar"
-            whileHover={editing ? { scale: 1.04 } : undefined}
-            onClick={() => editing && void changeImage('avatar')}
-            aria-label={editing ? 'Change profile picture' : 'Profile picture'}
-            disabled={!editing}
-          >
-            <Cover src={avatar} round />
-            {editing && <span className="profile__avatar-edit">Change</span>}
-          </motion.button>
-          <div className="profile__names">
-            {editing ? (
-              <input
-                className="profile__name-input"
-                value={profile.displayName}
-                placeholder={me?.display_name ?? 'Your name'}
-                maxLength={40}
-                onChange={(e) => update({ displayName: e.target.value })}
-              />
-            ) : (
-              <h1 className="profile__name">{name}</h1>
-            )}
-            {editing ? (
-              <input
-                className="profile__tagline-input"
-                value={profile.tagline ?? ''}
-                placeholder="A line about you right now"
-                maxLength={80}
-                onChange={(e) => update({ tagline: e.target.value })}
-              />
-            ) : (
-              profile.tagline && <p className="profile__tagline">{profile.tagline}</p>
-            )}
-            {shared && (
-              <span className="profile__handle">
-                <PulseBadge />
-              </span>
-            )}
-            <span className="profile__meta">
-              <span className="pstat">
-                <b>{ownCount}</b> {ownCount === 1 ? 'playlist' : 'playlists'}
-              </span>
-              {me && <FollowCounts id={me.id} followers={followerCount} following={followingCount} />}
-            </span>
-          </div>
-          <div className="profile__share">
-            {!editing && (
-              <button className="btn" onClick={() => setSharing(true)}>
-                <ShareIcon size={16} /> Share card
-              </button>
-            )}
-            <button className={`btn ${editing ? 'btn--accent' : 'profile__edit'}`} onClick={() => setEditing((e) => !e)}>
-              {editing ? 'Done' : 'Edit profile'}
-            </button>
-            {me && !editing && (
-              <button
-                className="icon-btn profile__more"
-                aria-label="More"
-                title="More"
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect()
-                  openMenu(r.left, r.bottom + 6, [
-                    {
-                      label: 'Copy username',
-                      onSelect: () =>
-                        void navigator.clipboard.writeText(me.id).then(
-                          () => toast('Username copied'),
-                          () => toast('Couldn’t copy the username', 'error')
-                        )
-                    },
-                    {
-                      label: 'Copy profile link',
-                      onSelect: () => void navigator.clipboard.writeText(`https://open.spotify.com/user/${me.id}`).then(() => toast('Link copied'))
-                    },
-                    { label: 'Open in Spotify', onSelect: () => window.pulse.openExternal(`https://open.spotify.com/user/${me.id}`) }
-                  ])
-                }}
-              >
-                <MoreIcon size={20} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {!editing && (profile.anthem || profile.links?.length) ? (
-          <div className="profile__extras">
-            <ProfileSong song={profile.anthem} />
-            <ProfileLinks links={profile.links} />
-          </div>
-        ) : null}
-
-        {editing && (
-          <Glass radius={24} tone="clear" simple className="profile__editor">
-            <div className="peditor__row">
-              <span className="peditor__label">Profile song</span>
-              {profile.anthem ? (
-                <ProfileSong song={profile.anthem} onRemove={() => update({ anthem: null })} />
+        <div className="usoc">
+          <div className="usoc__head">
+            <motion.button
+              className={`usoc__avatar ${editing ? 'is-editing' : ''}`}
+              whileHover={editing ? { scale: 1.03 } : undefined}
+              onClick={() => editing && void changeImage('avatar')}
+              aria-label={editing ? 'Change profile picture' : 'Profile picture'}
+              disabled={!editing}
+            >
+              <Cover src={avatar} round />
+              {editing && <span className="usoc__avatar-edit">Change</span>}
+            </motion.button>
+            <div className="usoc__names">
+              <div className="usoc__title">
+                {editing ? (
+                  <input
+                    className="usoc__name-input"
+                    value={profile.displayName}
+                    placeholder={me?.display_name ?? 'Your name'}
+                    maxLength={40}
+                    aria-label="Name"
+                    onChange={(e) => update({ displayName: e.target.value })}
+                  />
+                ) : (
+                  <h1 className="usoc__name">{name}</h1>
+                )}
+                {shared && !editing && <PulseBadge />}
+              </div>
+              {editing ? (
+                <input
+                  className="usoc__tagline-input"
+                  value={profile.tagline ?? ''}
+                  placeholder="A line about you right now"
+                  maxLength={80}
+                  aria-label="Tagline"
+                  onChange={(e) => update({ tagline: e.target.value })}
+                />
               ) : (
-                <button className="btn" onClick={() => setPickingSong(true)}>
-                  <PlusIcon size={16} /> Choose a song
+                profile.tagline && <span className="usoc__tagline">{profile.tagline}</span>
+              )}
+              <div className="usoc__stats">
+                <span className="pstat">
+                  <b>{ownCount}</b> {ownCount === 1 ? 'playlist' : 'playlists'}
+                </span>
+                {me && <FollowCounts id={me.id} followers={followerCount} following={followingCount} />}
+              </div>
+            </div>
+            <div className="usoc__actions">
+              {!editing && (
+                <button className="btn" onClick={() => setSharing(true)}>
+                  <ShareIcon size={16} /> Share card
                 </button>
               )}
-              {profile.anthem && (
-                <button className="link" onClick={() => setPickingSong(true)}>
-                  Change
+              <button className="btn btn--accent" onClick={() => setEditing((e) => !e)}>
+                {editing ? (
+                  'Done'
+                ) : (
+                  <>
+                    <EditIcon size={16} /> Edit profile
+                  </>
+                )}
+              </button>
+              {me && !editing && (
+                <button
+                  className="icon-btn usoc__more"
+                  aria-label="More"
+                  title="More"
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect()
+                    openMenu(r.left, r.bottom + 6, [
+                      {
+                        label: 'Copy username',
+                        onSelect: () =>
+                          void navigator.clipboard.writeText(me.id).then(
+                            () => toast('Username copied'),
+                            () => toast('Couldn’t copy the username', 'error')
+                          )
+                      },
+                      {
+                        label: 'Copy profile link',
+                        onSelect: () => void navigator.clipboard.writeText(`https://open.spotify.com/user/${me.id}`).then(() => toast('Link copied'))
+                      },
+                      { label: 'Open in Spotify', onSelect: () => window.pulse.openExternal(`https://open.spotify.com/user/${me.id}`) }
+                    ])
+                  }}
+                >
+                  <MoreIcon size={20} />
                 </button>
               )}
             </div>
-            <div className="peditor__row peditor__row--top">
-              <span className="peditor__label">Links</span>
-              <div className="peditor__links">
-                {(profile.links ?? []).map((l) => (
-                  <span key={l.url} className="plink is-edit">
-                    <BrandIcon kind={linkInfo(l.url).kind} size={16} />
-                    {linkInfo(l.url).label}
-                    <button aria-label={`Remove ${l.url}`} onClick={() => update({ links: (profile.links ?? []).filter((x) => x.url !== l.url) })}>
-                      <CloseIcon size={13} />
-                    </button>
-                  </span>
-                ))}
-                {(profile.links?.length ?? 0) < 5 && (
-                  <form
-                    className="peditor__addlink"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      const url = normaliseLink(linkText)
-                      if (!url) return toast('That doesn’t look like a link.', 'error')
-                      if (!(profile.links ?? []).some((x) => x.url === url)) update({ links: [...(profile.links ?? []), { url }] })
-                      setLinkText('')
-                    }}
-                  >
-                    <input
-                      className="field"
-                      value={linkText}
-                      onChange={(e) => setLinkText(e.target.value)}
-                      placeholder="instagram.com/you"
-                      spellCheck={false}
-                    />
-                    <button className="btn" disabled={!linkText.trim()}>
-                      Add
-                    </button>
-                  </form>
+          </div>
+
+          {editing ? (
+            <textarea
+              className="field usoc__bio-input"
+              value={profile.bio}
+              maxLength={500}
+              placeholder="Write something about yourself"
+              onChange={(e) => update({ bio: e.target.value })}
+            />
+          ) : profile.bio || profile.links?.length ? (
+            <div className="usoc__about">
+              {profile.bio && <p className="usoc__bio">{profile.bio}</p>}
+              <ProfileLinks links={profile.links} />
+            </div>
+          ) : null}
+
+          {editing && (
+            <Glass radius={24} tone="clear" simple className="profile__editor">
+              <div className="peditor__row">
+                <span className="peditor__label">Profile song</span>
+                {profile.anthem ? (
+                  <ProfileSong song={profile.anthem} onRemove={() => update({ anthem: null })} />
+                ) : (
+                  <button className="btn" onClick={() => setPickingSong(true)}>
+                    <PlusIcon size={16} /> Choose a song
+                  </button>
+                )}
+                {profile.anthem && (
+                  <button className="link" onClick={() => setPickingSong(true)}>
+                    Change
+                  </button>
                 )}
               </div>
-            </div>
-            {server && (
-              <div className="peditor__row">
-                <span className="peditor__label">Visible</span>
-                <label className="profile__share-toggle">
-                  <span>
-                    <b>{profile.shared !== false ? 'Anyone on Pulse can find you' : 'Only you can see this profile'}</b>
-                    <small>Other Pulse users can find your profile, see what you play and follow you.</small>
-                  </span>
-                  <Toggle on={profile.shared !== false} onChange={(v) => update({ shared: v })} label="Visible to other Pulse users" />
-                </label>
+              <div className="peditor__row peditor__row--top">
+                <span className="peditor__label">Links</span>
+                <div className="peditor__links">
+                  {(profile.links ?? []).map((l) => (
+                    <span key={l.url} className="plink is-edit">
+                      <BrandIcon kind={linkInfo(l.url).kind} size={16} />
+                      {linkInfo(l.url).label}
+                      <button aria-label={`Remove ${l.url}`} onClick={() => update({ links: (profile.links ?? []).filter((x) => x.url !== l.url) })}>
+                        <CloseIcon size={13} />
+                      </button>
+                    </span>
+                  ))}
+                  {(profile.links?.length ?? 0) < 5 && (
+                    <form
+                      className="peditor__addlink"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        const url = normaliseLink(linkText)
+                        if (!url) return toast('That doesn’t look like a link.', 'error')
+                        if (!(profile.links ?? []).some((x) => x.url === url)) update({ links: [...(profile.links ?? []), { url }] })
+                        setLinkText('')
+                      }}
+                    >
+                      <input
+                        className="field"
+                        value={linkText}
+                        onChange={(e) => setLinkText(e.target.value)}
+                        placeholder="instagram.com/you"
+                        spellCheck={false}
+                      />
+                      <button className="btn" disabled={!linkText.trim()}>
+                        Add
+                      </button>
+                    </form>
+                  )}
+                </div>
               </div>
-            )}
-            <div className="peditor__row peditor__row--top">
-              <span className="peditor__label">Colours</span>
-              <div className="peditor__palette">
-                <PalettePicker
-                  value={profile.palette}
-                  autoId="auto"
-                  autoLabel="From pictures"
-                  customColors={profile.customColors}
-                  onChange={(palette) => update({ palette })}
-                  onCustomColors={(customColors) => update({ customColors })}
-                />
-              </div>
-            </div>
-          </Glass>
-        )}
-        {pickingSong && (
-          <FavoritePicker
-            kind="track"
-            onClose={() => setPickingSong(false)}
-            onPick={(it) => {
-              update({ anthem: it })
-              setPickingSong(false)
-            }}
-          />
-        )}
-
-        {editing ? (
-          <textarea
-            className="field profile__bio-input"
-            value={profile.bio}
-            maxLength={500}
-            placeholder="Write something about yourself"
-            onChange={(e) => update({ bio: e.target.value })}
-          />
-        ) : (
-          profile.bio && <p className="profile__bio">{profile.bio}</p>
-        )}
-      </header>
-
-      <div className="profile__blocks">
-        <AnimatePresence initial={false}>
-          {profile.blocks.map((b, i) => (
-            <motion.section
-              key={b.id}
-              layout
-              className={`pblock pblock--${b.type}`}
-              initial={{ opacity: 0, y: 20, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={spring}
-            >
-              {editing && (
-                <div className="pblock__tools">
-                  <button className="icon-btn icon-btn--sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
-                    <ChevronDown size={16} style={{ transform: 'rotate(180deg)' }} />
-                  </button>
-                  <button className="icon-btn icon-btn--sm" aria-label="Move down" disabled={i === profile.blocks.length - 1} onClick={() => move(i, 1)}>
-                    <ChevronDown size={16} />
-                  </button>
-                  <button className="icon-btn icon-btn--sm" aria-label="Remove block" onClick={() => setBlocks(profile.blocks.filter((x) => x.id !== b.id))}>
-                    <CloseIcon size={16} />
-                  </button>
+              {server && (
+                <div className="peditor__row">
+                  <span className="peditor__label">Visible</span>
+                  <label className="profile__share-toggle">
+                    <span>
+                      <b>{profile.shared !== false ? 'Anyone on Pulse can find you' : 'Only you can see this profile'}</b>
+                      <small>Other Pulse users can find your profile, see what you play and follow you.</small>
+                    </span>
+                    <Toggle on={profile.shared !== false} onChange={(v) => update({ shared: v })} label="Visible to other Pulse users" />
+                  </label>
                 </div>
               )}
-              <Block block={b} editing={editing} onPatch={(p) => patchBlock(b.id, p)} />
-            </motion.section>
+              <div className="peditor__row peditor__row--top">
+                <span className="peditor__label">Colours</span>
+                <div className="peditor__palette">
+                  <PalettePicker
+                    value={profile.palette}
+                    autoId="auto"
+                    autoLabel="From pictures"
+                    customColors={profile.customColors}
+                    onChange={(palette) => update({ palette })}
+                    onCustomColors={(customColors) => update({ customColors })}
+                  />
+                </div>
+              </div>
+            </Glass>
+          )}
+          {pickingSong && (
+            <FavoritePicker
+              kind="track"
+              onClose={() => setPickingSong(false)}
+              onPick={(it) => {
+                update({ anthem: it })
+                setPickingSong(false)
+              }}
+            />
+          )}
+
+          {!editing && (
+            <nav className="usoc__tabs" role="tablist" aria-label="Profile sections">
+              {tabs.map((t) => (
+                <button key={t.key} role="tab" aria-selected={shown === t.key} className={shown === t.key ? 'is-on' : ''} onClick={() => setTab(t.key)}>
+                  {shown === t.key && (
+                    <motion.span layoutId="usoc-tab-mine" className="usoc__tabpill" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />
+                  )}
+                  <span className="usoc__tablabel">{t.label}</span>
+                </button>
+              ))}
+            </nav>
+          )}
+        </div>
+      </header>
+
+      <div className="usoc__panel" role="tabpanel">
+        {shown === 'overview' && (
+          <>
+            {!editing && (
+              <div className="usoc__cards usoc__cards--two">
+                <SongCard song={profile.anthem ?? null} onChoose={() => setPickingSong(true)} />
+                <MonthCard recap={month} />
+              </div>
+            )}
+            <div className="profile__blocks">
+              <AnimatePresence initial={false}>
+                {profile.blocks.map((b, i) => (
+                  <motion.section
+                    key={b.id}
+                    layout
+                    className={`pblock pblock--${b.type}`}
+                    initial={{ opacity: 0, y: 20, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={spring}
+                  >
+                    {editing && (
+                      <div className="pblock__tools">
+                        <button className="icon-btn icon-btn--sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
+                          <ChevronDown size={16} style={{ transform: 'rotate(180deg)' }} />
+                        </button>
+                        <button className="icon-btn icon-btn--sm" aria-label="Move down" disabled={i === profile.blocks.length - 1} onClick={() => move(i, 1)}>
+                          <ChevronDown size={16} />
+                        </button>
+                        <button
+                          className="icon-btn icon-btn--sm"
+                          aria-label="Remove block"
+                          onClick={() => setBlocks(profile.blocks.filter((x) => x.id !== b.id))}
+                        >
+                          <CloseIcon size={16} />
+                        </button>
+                      </div>
+                    )}
+                    <Block block={b} editing={editing} onPatch={(p) => patchBlock(b.id, p)} />
+                  </motion.section>
+                ))}
+              </AnimatePresence>
+              {editing && (
+                <button className="pblock pblock--add" onClick={addBlock}>
+                  <PlusIcon size={22} />
+                  Add a block
+                </button>
+              )}
+              {!editing && profile.blocks.length === 0 && (
+                <button className="pblock pblock--add" onClick={() => setEditing(true)}>
+                  <PlusIcon size={22} />
+                  Add text, pictures, playlists and favourites
+                </button>
+              )}
+            </div>
+          </>
+        )}
+        {shown === 'artists' && <TopArtistsGrid />}
+        {shown === 'songs' && <TopSongsList />}
+        {shown === 'playlists' &&
+          (mine.length ? (
+            <div className="usoc__grid">
+              {mine.map((p) => (
+                <MediaCard
+                  key={p.id}
+                  image={sp.pickImage(p.images, 300)}
+                  title={p.name}
+                  subtitle={sp.playlistSongs(p)}
+                  onOpen={() => navigate({ name: 'playlist', id: p.id })}
+                  onPlay={() => void playContext(p.uri)}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="usoc__plain">Playlists you make show up here.</p>
           ))}
-        </AnimatePresence>
-        {editing && (
-          <button className="pblock pblock--add" onClick={addBlock}>
-            <PlusIcon size={22} />
-            Add a block
-          </button>
-        )}
-        {!editing && profile.blocks.length === 0 && (
-          <button className="pblock pblock--add" onClick={() => setEditing(true)}>
-            <PlusIcon size={22} />
-            Add text, pictures, playlists and favourites
-          </button>
-        )}
       </div>
       <ShareSheet
         open={sharing}
@@ -836,5 +906,99 @@ function PlaylistBlock({ id }: { id: string }): React.JSX.Element {
         <PlayIcon size={22} />
       </button>
     </Glass>
+  )
+}
+
+/** Your profile song as a card: plays it, or asks you to pick one. */
+function SongCard({ song, onChoose }: { song: FavoriteItem | null; onChoose: () => void }): React.JSX.Element {
+  const playing = usePlayer((s) => !s.paused && !!song && s.track?.uri === song.uri)
+  if (!song)
+    return (
+      <button className="unow unow--empty" onClick={onChoose}>
+        <span className="unow__art unow__art--empty" aria-hidden="true">
+          <PlusIcon size={26} />
+        </span>
+        <span className="unow__body">
+          <span className="unow__state">Profile song</span>
+          <b className="unow__title">Choose a song</b>
+          <span className="unow__artist">It plays for everyone who opens your profile</span>
+        </span>
+      </button>
+    )
+  return (
+    <button className="unow is-song" onClick={() => void playUris([song.uri])} aria-label={`Play ${song.name}`}>
+      <span className="unow__art">
+        <Cover src={song.image} radius={12} />
+        <span className="unow__play">{playing ? <EqBars playing /> : <PlayIcon size={20} />}</span>
+      </span>
+      <span className="unow__body">
+        <span className="unow__state">Your profile song</span>
+        <b className="unow__title">{song.name}</b>
+        <span className="unow__artist">{song.subtitle}</span>
+      </span>
+    </button>
+  )
+}
+
+/** This month in numbers, beside your profile song; opens the recap. */
+function MonthCard({ recap }: { recap: Recap | null }): React.JSX.Element {
+  const setRecapOpen = useApp((s) => s.setRecapOpen)
+  const top = recap?.topArtists[0]
+  return (
+    <button className="umonth" onClick={() => setRecapOpen(true)} disabled={!recap}>
+      <span className="umonth__face">{top?.image ? <Cover src={top.image} round /> : <SparkleIcon size={26} />}</span>
+      <span className="umonth__body">
+        <span className="unow__state">{recap?.label ?? 'This month'}</span>
+        <b className="umonth__big">{recap ? formatMinutes(recap.minutes) : ' '}</b>
+        <span className="unow__artist">
+          {recap
+            ? `${recap.plays.toLocaleString()} songs, ${recap.artistCount.toLocaleString()} artists${top ? `, mostly ${top.name}` : ''}`
+            : 'Counting your listening'}
+        </span>
+      </span>
+      <span className="btn umonth__btn">
+        <SparkleIcon size={16} /> Recap
+      </span>
+    </button>
+  )
+}
+
+function TopArtistsGrid(): React.JSX.Element {
+  const navigate = useApp((s) => s.navigate)
+  const q = useQuery('home:artists', sp.getTopArtists)
+  if (!q.data) return <Skeleton rows={3} />
+  return (
+    <div className="usoc__grid usoc__grid--round">
+      {(q.data.items ?? []).slice(0, 20).map((a) => (
+        <MediaCard
+          key={a.id}
+          round
+          artistId={a.id}
+          image={sp.pickImage(a.images, 300)}
+          title={a.name}
+          onOpen={() => navigate({ name: 'artist', id: a.id })}
+          onPrefetch={() => prefetchArtist(a.id, a.name)}
+          onPlay={() => void playContext(a.uri)}
+        />
+      ))}
+    </div>
+  )
+}
+
+function TopSongsList(): React.JSX.Element {
+  const q = useQuery('home:top', sp.getTopTracks)
+  const tracks = (q.data?.items ?? []).slice(0, 20)
+  if (!q.data) return <Skeleton rows={6} />
+  return (
+    <TrackList
+      tracks={tracks}
+      numbered
+      onPlay={(i) =>
+        void playUris(
+          tracks.map((t) => t.uri),
+          tracks[i].uri
+        )
+      }
+    />
   )
 }

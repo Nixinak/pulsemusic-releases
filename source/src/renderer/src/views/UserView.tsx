@@ -193,7 +193,6 @@ export function UserView({ id }: { id: string }): React.JSX.Element {
     ...(people.length ? [{ key: 'people' as const, label: 'People' }] : [])
   ]
   const shown = tabs.some((t) => t.key === tab) ? tab : 'overview'
-  const handle = id
 
   const playlistCards = playlists.map((p) => (
     <MediaCard
@@ -256,10 +255,7 @@ export function UserView({ id }: { id: string }): React.JSX.Element {
                 <h1 className="usoc__name">{name}</h1>
                 {pulse && <PulseBadge />}
               </div>
-              <span className="usoc__handle">
-                <span>@{handle}</span>
-                {pulse?.tagline && <span className="usoc__tagline">{pulse.tagline}</span>}
-              </span>
+              {pulse?.tagline && <span className="usoc__tagline">{pulse.tagline}</span>}
               <div className="usoc__stats">
                 {known && !known.partial && (
                   <span className="pstat">

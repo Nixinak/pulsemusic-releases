@@ -16,7 +16,8 @@ import { ErrorState, MediaCard, Shelf, Skeleton, usePagePalette, usePageScroll }
 import { keys, loadArtistPopular, loadArtistReleases, loadTopTracks, prefetchAlbum } from '@/lib/loaders'
 import { TrackList } from '@/components/TrackList'
 import { contextMenuFor } from '@/components/menus'
-import { ArrowUpRightIcon, PinIcon, PlayIcon } from '@/components/Icons'
+import { ArrowUpRightIcon, HeartIcon, PinIcon, PlayIcon, ShuffleIcon } from '@/components/Icons'
+import { useLikedByArtist } from '@/lib/likedIndex'
 import { BrandIcon } from '@/components/BrandIcons'
 import { HeartFollow } from '@/components/HeartFollow'
 import { HeaderSkeleton, PlayActions } from './Collections'
@@ -384,6 +385,56 @@ async function retry<T>(fn: () => Promise<T>, times = 2): Promise<T> {
 
 /* ---------- Page ---------- */
 
+/** The songs by this artist you've liked: a count, play and shuffle, and the list. */
+function LikedByArtist({ id, name }: { id: string; name: string }): React.JSX.Element | null {
+  const { tracks, complete } = useLikedByArtist(id)
+  const [all, setAll] = useState(false)
+  if (!tracks.length) return null
+  const shown = all ? tracks : tracks.slice(0, 5)
+  const uris = tracks.map((t) => t.uri)
+  return (
+    <motion.section
+      className="shelf aliked"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <header className="aliked__head">
+        <span className="aliked__mark" aria-hidden="true">
+          <HeartIcon size={22} filled />
+        </span>
+        <span className="aliked__titles">
+          <h2>Your liked songs</h2>
+          <small>
+            {tracks.length} {tracks.length === 1 ? 'song' : 'songs'} by {name}
+            {complete ? '' : ' so far, still checking older likes'}
+          </small>
+        </span>
+        <button className="btn btn--accent" onClick={() => void playUris(uris)}>
+          <PlayIcon size={16} />
+          Play
+        </button>
+        {tracks.length > 2 && (
+          <button
+            className="icon-btn aliked__shuffle"
+            aria-label="Shuffle your liked songs"
+            title="Shuffle"
+            onClick={() => void playUris([...uris].sort(() => Math.random() - 0.5))}
+          >
+            <ShuffleIcon size={18} />
+          </button>
+        )}
+      </header>
+      <TrackList tracks={shown} onPlay={(i) => void playUris(uris, shown[i].uri)} />
+      {tracks.length > 5 && (
+        <button className="link aliked__more" onClick={() => setAll((v) => !v)}>
+          {all ? 'Show less' : `Show all ${tracks.length}`}
+        </button>
+      )}
+    </motion.section>
+  )
+}
+
 export function ArtistView({ id }: { id: string }): React.JSX.Element {
   const [allSongs, setAllSongs] = useState(false)
   const artistQ = useQuery(keys.artist(id), () => sp.getArtist(id))
@@ -641,6 +692,8 @@ export function ArtistView({ id }: { id: string }): React.JSX.Element {
           </section>
         )}
       </div>
+
+      <LikedByArtist id={id} name={artist.name} />
 
       {!releases.length && !albumsQ.error && !(pageDone && albumsQ.data) && <Skeleton rows={3} />}
       {!releases.length && albumsQ.error && pageDone && (
