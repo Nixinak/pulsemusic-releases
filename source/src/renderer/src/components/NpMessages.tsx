@@ -3,15 +3,10 @@
 //  - Rhymes light up. Words that rhyme across nearby lines (the vowels of their last syllables
 //    match, the way rap rhymes) wear the same colour, so the rhyme scheme is right there on screen,
 //    and the highlight on the word being sung takes its rhyme's colour.
-//  - Held words stretch: a word sung long spreads its letters and fills from left to right while
-//    it lasts.
-//  - Hard words slam: a word that lands on a kick, or is shouted (CAPS, "!"), drops in big and
-//    shakes the screen.
+//  - Held words fill from left to right while they last.
 //  - Ad-libs, the bits in brackets "(yeah)", fly off to the side in outline, small and tilted.
 //  - The chorus floods the screen with the cover's colour: lines the song repeats are found
 //    ahead of time.
-//  - The camera moves: each new line turns the stack a little in 3D, and the lines before sink
-//    back and blur.
 // Some words bring a small picture (📷 camera, 💵 cash). Behind it all the cover's colours drift
 // and glow on the beat.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -37,8 +32,6 @@ interface Word {
   rhyme?: number
   /** Sung long enough to stretch. */
   held?: boolean
-  /** CAPS or "!": always slams. */
-  shout?: boolean
   /** Part of a line the song repeats (the chorus). */
   chorus?: boolean
 }
@@ -151,15 +144,13 @@ function toWords(lines: SyncedLine[]): Word[] {
       if (/[)\]][,.!?]*$/.test(t)) inBrackets = false
       t = t.replace(/^[([]+|[)\]]+(?=[,.!?]*$)/g, '')
       if (!t) return
-      const letters = t.replace(/[^\p{L}]/gu, '')
       out.push({
         i: out.length,
         text: t,
         start,
         end,
         line: li,
-        adlib,
-        shout: /!$/.test(t) || (letters.length >= 2 && letters === letters.toUpperCase() && letters !== letters.toLowerCase())
+        adlib
       })
     }
     if (l.words?.length) {
@@ -292,18 +283,18 @@ const swing = (n: number, salt: number): number => {
   return (x - Math.floor(x)) * 2 - 1
 }
 
-function Token({ w, now, old, slam }: { w: Word; now: boolean; old: boolean; slam: boolean }): React.JSX.Element {
+function Token({ w, now, old }: { w: Word; now: boolean; old: boolean }): React.JSX.Element {
   const pic = useMemo(() => pictureOf(w.text), [w.text])
   const colour = w.rhyme !== undefined ? RHYME_COLOURS[w.rhyme] : undefined
   return (
     <motion.span
       layout="position"
-      className={`kw ${now ? 'is-now' : ''} ${old ? 'is-old' : ''} ${w.held ? 'is-held' : ''} ${colour ? 'is-rhyme' : ''} ${slam ? 'is-slam' : ''}`}
+      className={`kw ${now ? 'is-now' : ''} ${old ? 'is-old' : ''} ${w.held ? 'is-held' : ''} ${colour ? 'is-rhyme' : ''}`}
       style={colour ? ({ '--rh': colour } as React.CSSProperties) : undefined}
-      initial={slam ? { opacity: 0, scale: 1.7, filter: 'blur(0px)' } : { opacity: 0, y: '0.45em', filter: 'blur(8px)' }}
-      animate={{ opacity: old ? 0.5 : 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+      initial={{ opacity: 0, y: '0.45em', filter: 'blur(8px)' }}
+      animate={{ opacity: old ? 0.5 : 1, y: 0, filter: 'blur(0px)' }}
       exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.2 } }}
-      transition={slam ? { type: 'spring', stiffness: 700, damping: 26, mass: 0.6 } : { type: 'spring', stiffness: 420, damping: 36, mass: 0.7 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 36, mass: 0.7 }}
     >
       {pic.before && (
         <span className="kw__pic">
@@ -351,14 +342,9 @@ function Live({ lines, root }: { lines: SyncedLine[]; root: React.RefObject<HTML
   const words = useMemo(() => toWords(lines), [lines])
   const [state, setState] = useState<Shown>({ idx: -1, singing: false, adlibs: '' })
   const last = useRef(state)
-  const stack = useRef<HTMLDivElement>(null)
-  /** words that landed hard, decided the moment they're sung */
-  const slams = useRef(new Set<number>())
   useEffect(() => {
-    slams.current.clear()
     let raf = 0
     let kick = 0
-    let lastIdx = -1
     const tick = (): void => {
       raf = requestAnimationFrame(tick)
       const beat = readBeat()
@@ -382,21 +368,6 @@ function Live({ lines, root }: { lines: SyncedLine[]; root: React.RefObject<HTML
       const w = words[main]
       // how far through the word being sung: held words stretch and fill with it
       if (w) el?.style.setProperty('--p', Math.min(1, Math.max(0, (pos - w.start) / Math.max(1, w.end - w.start))).toFixed(3))
-      // a word that lands on a kick, or is shouted, slams (and shakes the screen)
-      if (main !== lastIdx && main >= 0) {
-        // only when the song moves on by itself (not on a jump back or ahead)
-        if (main > lastIdx && main - lastIdx <= 6) {
-          const hard = !!w && (w.shout || (beat.kick > 0.72 && beat.live && w.text.length >= 3 && (w.chorus || w.rhyme !== undefined)))
-          if (hard) {
-            slams.current.add(main)
-            stack.current?.animate(
-              [{ translate: '0 0' }, { translate: '-0.06em 0.04em' }, { translate: '0.05em -0.03em' }, { translate: '-0.02em 0.02em' }, { translate: '0 0' }],
-              { duration: 320, easing: 'ease-out' }
-            )
-          }
-        }
-        lastIdx = main
-      }
       // the stack clears in a long pause, so the screen goes black between parts of the song
       const cleared = !!w && pos > w.end + 2600 && (!words[main + 1] || words[main + 1].start - w.end > 2600)
       const singing = !!w && pos <= w.end + 250
@@ -435,17 +406,15 @@ function Live({ lines, root }: { lines: SyncedLine[]; root: React.RefObject<HTML
     .split(',')
     .filter(Boolean)
     .map((k) => words[Number(k)])
-  const chorus = !!cur?.chorus && state.singing
-  // the camera: each line turns the stack a little; a breath brings it back to the middle
-  const line = cur?.line ?? -1
-  const cam = line >= 0 ? { rotateY: swing(line, 1) * 9, rotateX: swing(line, 2) * 4, x: `${swing(line, 4) * 2.2}vw` } : { rotateY: 0, rotateX: 0, x: '0vw' }
+  // by line, not by word: the colour stays through the gaps between words instead of blinking
+  const chorus = !!cur?.chorus
   useEffect(() => {
     root.current?.classList.toggle('is-chorus', chorus)
   }, [chorus, root])
   return (
     <>
-      <motion.div className="kw-cam" animate={cam} transition={{ type: 'spring', stiffness: 40, damping: 14, mass: 1.2 }}>
-        <div ref={stack} className="kw-stack">
+      <div className="kw-cam">
+        <div className="kw-stack">
           <AnimatePresence initial={false}>
             {rows.map((r, n) => (
               <motion.div
@@ -457,14 +426,14 @@ function Live({ lines, root }: { lines: SyncedLine[]; root: React.RefObject<HTML
               >
                 <AnimatePresence initial={false}>
                   {r.map((w) => (
-                    <Token key={w.i} w={w} now={w.i === state.idx && state.singing} old={!!cur && w.line !== cur.line} slam={slams.current.has(w.i)} />
+                    <Token key={w.i} w={w} now={w.i === state.idx && state.singing} old={!!cur && w.line !== cur.line} />
                   ))}
                 </AnimatePresence>
               </motion.div>
             ))}
           </AnimatePresence>
         </div>
-      </motion.div>
+      </div>
       <AnimatePresence>
         {adlibs.map((w) => (
           <Adlib key={w.i} w={w} />

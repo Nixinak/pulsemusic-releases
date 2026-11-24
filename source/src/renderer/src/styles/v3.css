@@ -8505,28 +8505,15 @@ button.usoc__avatar.is-editing {
 /* ---------- Words look, the second act: rhymes, held words, slams, ad-libs, chorus, camera ---------- */
 .kwords {
   --p: 0;
-  perspective: 1500px;
-}
-.kw-cam {
-  transform-style: preserve-3d;
-  will-change: transform;
 }
 /* rows of the line before sink back a little */
 .kw-row {
-  transition:
-    scale 0.5s cubic-bezier(0.2, 0.9, 0.25, 1),
-    opacity 0.5s ease,
-    filter 0.5s ease;
+  transition: opacity 0.5s ease;
 }
 .kw-row.is-past {
-  scale: 0.9;
-  opacity: 0.6;
-  filter: blur(1.2px);
+  opacity: 0.7;
 }
 /* the word being sung breathes with the kick */
-.kw.is-now {
-  scale: calc(1 + var(--kick) * 0.05);
-}
 /* a rhyme wears its colour; on the beat of it, the highlight takes that colour */
 .kw.is-rhyme {
   color: var(--rh);
@@ -8545,7 +8532,6 @@ button.usoc__avatar.is-editing {
 }
 /* a held word stretches and fills from left to right while it lasts */
 .kw.is-held.is-now {
-  letter-spacing: calc(var(--p) * 0.12em);
   background: linear-gradient(
     90deg,
     var(--hl, color-mix(in oklab, var(--accent-light, #f2eee3) 55%, #fff)) calc(var(--p) * 100%),
@@ -8554,30 +8540,6 @@ button.usoc__avatar.is-editing {
 }
 .kw.is-held.is-rhyme.is-now {
   --hl: var(--rh);
-}
-/* a word that slams lands with a flash ring */
-.kw.is-slam {
-  position: relative;
-}
-.kw.is-slam::after {
-  content: '';
-  position: absolute;
-  inset: -0.08em;
-  border-radius: 0.16em;
-  border: 0.05em solid color-mix(in srgb, var(--rh, #fff) 80%, #fff);
-  opacity: 0;
-  animation: kw-ring 0.55s ease-out;
-  pointer-events: none;
-}
-@keyframes kw-ring {
-  0% {
-    opacity: 0.9;
-    scale: 0.9;
-  }
-  100% {
-    opacity: 0;
-    scale: 1.45;
-  }
 }
 /* ad-libs: in outline, off to the side */
 .kw-adlib {
@@ -8607,19 +8569,8 @@ button.usoc__avatar.is-editing {
   pointer-events: none;
 }
 .kwords.is-chorus::before {
-  opacity: calc(0.5 + var(--kick) * 0.3);
-  transition-duration: 0.35s;
-}
-.kwords.is-chorus .kw-stack {
-  font-weight: 800;
-}
-@media (prefers-reduced-motion: reduce) {
-  .kw-cam {
-    transform: none !important;
-  }
-  .kw.is-slam::after {
-    animation: none;
-  }
+  opacity: 0.45;
+  transition-duration: 1.2s;
 }
 
 /* ---------- Finish the Line (the lyrics game) ---------- */
