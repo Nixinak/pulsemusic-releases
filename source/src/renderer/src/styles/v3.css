@@ -7826,7 +7826,7 @@
    links follow on one line, then the tabs. Overview shows two cards side by side: what they play
    right now and your taste match. */
 .profile--social .profile__banner {
-  height: 240px;
+  height: clamp(340px, 46vh, 520px);
 }
 .profile--social .profile__banner > img {
   animation: none;
@@ -7838,7 +7838,7 @@
   flex-direction: column;
   gap: 24px;
   max-width: 1120px;
-  margin: -96px auto 0;
+  margin: -120px auto 0;
 }
 .usoc__head {
   display: flex;
