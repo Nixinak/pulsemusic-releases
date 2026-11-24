@@ -1,4 +1,5 @@
-## Pulse Music 1.7.9
+## Pulse Music 1.8.0
 
-- **Someone's profile, redesigned like a record sleeve**: on the left the person: their picture as a big square cover, the name, playlists and followers, Follow, bio and links. It stays in view while you scroll.
-- **On the right, their music**: what they're playing now in a big panel, the cover with its record sliding out and turning while it plays, with the time, Listen along and Join party. When nothing plays, the song on their profile takes its place with Play. Under it come your taste match, their top artists and top songs.
+- **Someone's profile, redesigned again**: their cover across the top with their round picture over its edge. Beside it the name, @username, tagline, playlists and followers, and on the right Follow, Listen along (while they play something) and more. The bio and links sit on one line under it.
+- **Tabs**: Overview, Top artists, Top songs, Playlists and People. A tab only shows when there is something in it.
+- **Overview**: what they're playing now and your taste match as two cards side by side, then their profile blocks, public playlists and the people they follow. When nothing plays, the first card plays the song on their profile.

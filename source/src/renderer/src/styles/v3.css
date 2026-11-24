@@ -7820,369 +7820,476 @@
   line-height: 1.35;
 }
 
-/* ---------- Someone's profile, as a record sleeve ----------
-   Left, the person: their picture square like a cover, the name, the numbers and the buttons,
-   then the bio and links. Right, their music: what they play now (the cover with its record
-   sliding out, turning while it plays) and how your tastes meet. The cover image washes the top
-   of the page in their colours. */
-.profile--sleeve .profile__banner {
-  height: 300px;
+/* ---------- Someone's profile: a cover, the person over its edge, then tabs ----------
+   The cover runs across the top and fades into the page. Their round picture sits over its lower
+   edge with the name, @username and numbers beside it and the buttons on the right. The bio and
+   links follow on one line, then the tabs. Overview shows two cards side by side: what they play
+   right now and your taste match. */
+.profile--social .profile__banner {
+  height: 240px;
 }
-.profile--sleeve .profile__banner > img {
+.profile--social .profile__banner > img {
   animation: none;
 }
-.uprof {
+.usoc {
   position: relative;
   z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-  gap: 28px 56px;
-  align-items: start;
-  margin-top: -190px;
-}
-.uprof__id {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  min-width: 0;
+  gap: 24px;
+  max-width: 1120px;
+  margin: -96px auto 0;
 }
-.uprof__portrait {
-  width: 100%;
-  max-width: 280px;
-  aspect-ratio: 1;
-  margin-bottom: 26px;
-  border-radius: 36px;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 40px 80px -30px rgba(0, 0, 0, 0.8),
-    0 0 120px -30px var(--amb-1);
+.usoc__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px 28px;
 }
-.uprof__portrait .cover {
+.usoc__avatar {
+  flex: none;
+  width: 172px;
+  height: 172px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8);
+}
+.usoc__avatar .cover {
   width: 100% !important;
   height: 100% !important;
 }
-.uprof__name {
-  max-width: 100%;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(34px, 3.4vw, 52px);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
+.usoc__names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 260px;
+  padding-bottom: 8px;
 }
-.uprof__tagline {
-  margin: 10px 0 0;
-  color: var(--text-2);
-  font-size: 16px;
-  font-weight: 600;
-}
-.uprof__meta {
+.usoc__title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  margin-top: 16px;
-  color: var(--text-2);
-  font-size: 14px;
+  gap: 8px 12px;
+  min-width: 0;
 }
-.profile--sleeve .uprof__meta .pstat,
-.profile--sleeve .uprof__meta .followcounts button {
+.usoc__name {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.usoc__handle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--text-2);
+  font-size: 15px;
+  font-weight: 500;
+}
+.usoc__tagline {
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+}
+.usoc__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  color: var(--text-2);
+  font-size: 14.5px;
+}
+.profile--social .usoc__stats .pstat,
+.profile--social .usoc__stats .followcounts button {
   display: inline;
   min-width: 0;
   padding: 0;
   border: 0;
+  background: none;
   color: var(--text-2);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 14.5px;
+  font-weight: 500;
 }
-.profile--sleeve .uprof__meta .pstat b,
-.profile--sleeve .uprof__meta .followcounts button b {
+.profile--social .usoc__stats .pstat b,
+.profile--social .usoc__stats .followcounts button b {
   display: inline;
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 14.5px;
+  font-weight: 750;
   letter-spacing: 0;
 }
-.profile--sleeve .uprof__meta .followcounts {
-  gap: 14px;
+.profile--social .usoc__stats .followcounts {
+  display: inline-flex;
+  gap: 22px;
 }
-.profile--sleeve .uprof__meta .followcounts button:hover {
+.profile--social .usoc__stats .followcounts > span {
+  display: none;
+}
+.profile--social .usoc__stats .followcounts button:hover {
   color: var(--text);
 }
-.uprof__actions {
+.usoc__actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 20px;
+  padding-bottom: 8px;
 }
-.uprof__more {
-  width: 40px;
-  height: 40px;
-  background: color-mix(in srgb, var(--text) 7%, transparent);
+.usoc__actions .btn {
+  height: 42px;
+  padding: 0 18px;
+  font-size: 14.5px;
 }
-.uprof__bio {
-  max-width: 34ch;
-  margin: 24px 0 0;
-  color: color-mix(in srgb, var(--text) 82%, transparent);
-  font-size: 15.5px;
+.usoc__listen.is-on {
+  background: color-mix(in srgb, #3ddc84 22%, transparent);
+  color: var(--text);
+}
+.usoc__more {
+  width: 42px;
+  height: 42px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.usoc__about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+}
+.usoc__bio {
+  flex: 1;
+  min-width: 280px;
+  max-width: 70ch;
+  margin: 0;
+  color: color-mix(in srgb, var(--text) 84%, transparent);
+  font-size: 15px;
   line-height: 1.5;
   text-wrap: pretty;
+  white-space: pre-line;
 }
-.uprof__id .plinks {
-  margin-top: 16px;
+.usoc__about .plinks {
+  margin: 0;
 }
-.uprof__side {
+
+/* the tabs: one rounded track, the chosen one a light pill that slides between them */
+.usoc__tabs {
+  display: flex;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 2px;
+  padding: 4px;
+  overflow-x: auto;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  scrollbar-width: none;
+}
+.usoc__tabs button {
+  position: relative;
+  flex: none;
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font-size: 14.5px;
+  font-weight: 650;
+  transition: color 0.2s ease;
+}
+.usoc__tabs button:hover {
+  color: var(--text);
+}
+.usoc__tabs button.is-on {
+  color: #111;
+}
+.usoc__tabs button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.usoc__tabpill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #f4f4f5;
+}
+.usoc__tablabel {
+  position: relative;
+}
+
+.usoc__panel {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  min-width: 0;
-  padding-top: 70px;
+  gap: 8px;
+  max-width: 1120px;
+  margin: 28px auto 0;
+  min-height: 320px;
 }
-.uprof__plain {
+.usoc__panel > .shelf,
+.usoc__panel > .profile__blocks {
+  margin-top: 28px;
+}
+.usoc__plain {
   margin: 0;
   color: var(--text-2);
 }
 
-/* what they play: the memorable part of the page */
-.nowpanel {
-  position: relative;
+/* Overview: what they play and your taste match, side by side */
+.usoc__cards {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 34px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+/* two columns from the start when a taste match is coming, so the song card doesn't shrink when it lands */
+.usoc__cards--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.unow {
+  display: flex;
   align-items: center;
-  padding: 26px 30px 26px 26px;
-  border-radius: 30px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--amb-1) 34%, transparent), transparent 60%), color-mix(in srgb, var(--bg) 55%, transparent);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-    0 30px 60px -36px rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(24px) saturate(1.3);
+  gap: 18px;
+  min-width: 0;
+  padding: 16px 20px 16px 16px;
+  border: 0;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
 }
-.nowpanel__sleeve {
-  position: relative;
-  width: 188px;
-  height: 188px;
-  margin-right: 46px;
+button.unow {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
 }
-.nowpanel__sleeve > .cover {
+button.unow:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.unow__art {
   position: relative;
-  z-index: 1;
+  flex: none;
+  width: 92px;
+  height: 92px;
+}
+.unow__art .cover {
   width: 100% !important;
   height: 100% !important;
-  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.7);
 }
-/* the record: black grooves, the cover as its label, half out of the sleeve */
-.nowpanel__disc {
-  position: absolute;
-  top: 6px;
-  right: -52px;
-  width: 176px;
-  height: 176px;
-  border-radius: 50%;
-  background-color: #111;
-  background-size: 34% 34%;
-  background-position: center;
-  background-repeat: no-repeat;
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.8);
-  transition: right 0.6s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
-.nowpanel__disc::before {
-  content: '';
+.unow__play {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, transparent 17%, rgba(0, 0, 0, 0) 17.5%), repeating-radial-gradient(circle, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 4px),
-    conic-gradient(from 30deg, rgba(255, 255, 255, 0.14), transparent 18%, rgba(255, 255, 255, 0.1) 50%, transparent 68%, rgba(255, 255, 255, 0.14));
-  -webkit-mask: radial-gradient(circle, transparent 17%, #000 17.5%);
-  mask: radial-gradient(circle, transparent 17%, #000 17.5%);
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
 }
-.nowpanel__disc::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-  border-radius: 50%;
-  background: #0b0b0b;
+button.unow:hover .unow__play,
+button.unow:focus-visible .unow__play {
+  opacity: 1;
 }
-.nowpanel.is-playing .nowpanel__disc {
-  right: -70px;
-  animation: nowpanel-spin 4s linear infinite;
-}
-@keyframes nowpanel-spin {
-  to {
-    rotate: 360deg;
-  }
-}
-.nowpanel__body {
+.unow__body {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
-.nowpanel__state {
+.unow__state {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 650;
 }
-.nowpanel__state i {
+.unow__state i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--text-2);
 }
-.nowpanel__state i.is-on {
+.unow__state i.is-on {
   background: #3ddc84;
   animation: live-ping 1.8s ease-out infinite;
 }
-.nowpanel__title {
-  margin-top: 8px;
+.unow__title {
   overflow: hidden;
-  font-family: var(--font-display);
-  font-size: clamp(26px, 2.4vw, 38px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
+  font-size: 18px;
+  font-weight: 750;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.nowpanel__artist {
-  margin-top: 6px;
+.unow__artist {
   overflow: hidden;
   color: var(--text-2);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.nowpanel__time {
+.unow__time {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 18px;
+  gap: 10px;
+  margin-top: 8px;
 }
-.nowpanel__bar {
+.unow__bar {
   flex: 1;
   height: 4px;
   overflow: hidden;
   border-radius: 2px;
   background: color-mix(in srgb, var(--text) 14%, transparent);
 }
-.nowpanel__bar i {
+.unow__bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--text);
   transition: width 1s linear;
 }
-.nowpanel__time small {
+.unow__time small {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.nowpanel__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 20px;
+.unow__party {
+  flex: none;
+  align-self: center;
+  height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
 }
-.nowpanel__actions .btn {
-  height: 44px;
-  padding: 0 20px;
-  font-size: 15px;
-}
-.nowpanel__song {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  margin-left: auto;
-  padding: 5px 14px 5px 5px;
-  border-radius: 14px;
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 650;
-  text-align: left;
-  transition: background-color 0.2s ease;
-}
-.nowpanel__song:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-}
-.nowpanel__song > span {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.nowpanel__song small {
-  color: var(--text-2);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-/* taste match, quieter, under the music */
-.profile--sleeve .uprof__side .taste {
+.profile--social .usoc__cards .taste {
   margin: 0;
-  padding: 18px 22px;
-  border-radius: 24px;
+  gap: 18px;
+  padding: 16px 20px;
+  border-radius: 22px;
   background: color-mix(in srgb, var(--text) 5%, transparent);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
-.profile--sleeve .uprof__side .taste__ring {
-  width: 76px;
-  height: 76px;
+.profile--social .usoc__cards .taste__ring {
+  width: 80px;
+  height: 80px;
 }
-.profile--sleeve .uprof__side .taste__ring b {
-  font-size: 19px;
+.profile--social .usoc__cards .taste__ring b {
+  font-size: 20px;
 }
-.profile--sleeve .uprof__side .taste__text small {
+.profile--social .usoc__cards .taste__text small {
   color: var(--text-2);
   font-size: 13px;
   font-weight: 650;
   letter-spacing: 0;
   text-transform: none;
 }
-.profile--sleeve .uprof__side .taste__text h3 {
-  font-size: 21px;
+.profile--social .usoc__cards .taste__text h3 {
+  margin: 2px 0 6px;
+  font-size: 19px;
 }
-.profile--sleeve .profile__blocks {
-  margin-top: 56px;
+.profile--social .usoc__cards .taste__faces .cover {
+  width: 28px !important;
+  height: 28px !important;
 }
-@container (max-width: 980px) {
-  .uprof {
-    grid-template-columns: 1fr;
+.profile--social .usoc__cards .taste__blend {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+/* the other tabs: a grid of cards, or the numbered song list */
+.usoc__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 22px 18px;
+}
+.usoc__grid > * {
+  width: auto !important;
+  min-width: 0;
+}
+.usoc__songs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.usong {
+  display: grid;
+  grid-template-columns: 28px 48px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.usong:hover,
+.usong:focus-visible {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.usong__n {
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.usong__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.usong__text b,
+.usong__text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.usong__text b {
+  font-size: 15px;
+  font-weight: 650;
+}
+.usong__text small {
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.usong__play {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.usong:hover .usong__play,
+.usong:focus-visible .usong__play {
+  opacity: 1;
+}
+
+@container (max-width: 860px) {
+  .usoc__avatar {
+    width: 132px;
+    height: 132px;
   }
-  .uprof__side {
-    padding-top: 0;
+  .usoc {
+    margin-top: -72px;
   }
-  .uprof__portrait {
-    max-width: 200px;
+  .usoc__cards--two {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nowpanel.is-playing .nowpanel__disc {
+  .unow__state i.is-on {
     animation: none;
   }
-}
-/* the person stays in view while you read through their music */
-.uprof__id {
-  position: sticky;
-  top: 24px;
-}
-.profile--sleeve .uprof__side .profile__blocks {
-  margin-top: 18px;
 }

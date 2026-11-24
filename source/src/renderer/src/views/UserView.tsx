@@ -1,5 +1,7 @@
 // Someone else's page: their Pulse profile when they use Pulse, and their public playlists
-// from Spotify.
+// from Spotify. A cover on top, the picture over its edge, the name and numbers beside it, then
+// tabs: Overview (what they play now, your taste match, their blocks), Top artists, Top songs,
+// Playlists and People.
 import { useEffect, useState } from 'react'
 import { TasteMatch } from '@/components/TasteMatch'
 import { useApp } from '@/lib/store'
@@ -8,7 +10,7 @@ import * as sp from '@/lib/spotify'
 import { playContext, playUris } from '@/lib/player'
 import { prefetchArtist } from '@/lib/loaders'
 import type { FavoriteItem, PulseItem, PulseProfile } from '@shared/types'
-import { Cover, ErrorState, MediaCard, Shelf, usePagePalette, ShelfRow } from '@/components/common'
+import { Cover, EqBars, ErrorState, MediaCard, Shelf, usePagePalette, ShelfRow } from '@/components/common'
 import { HeaderSkeleton } from '@/views/Collections'
 import { Glass } from '@/components/Glass'
 import { PulseBadge } from '@/components/PulseBadge'
@@ -24,13 +26,12 @@ import { FollowCounts } from './FollowsView'
 import { resolveColors } from '@/components/PalettePicker'
 import { paletteFromColors } from '@/lib/colors'
 import { HeadphonesIcon, MoreIcon, PlayIcon } from '@/components/Icons'
+import { motion } from 'motion/react'
 
-/** The big panel on someone's page: the song they play right now, its cover with a record
- *  sliding out of it (turning while it plays), and Listen along. When nothing plays, the song on
- *  their profile takes its place. */
-function NowPanel({ id, name, song }: { id: string; name: string; song: FavoriteItem | null }): React.JSX.Element | null {
+/** Their song right now, as a card beside the taste match: cover, title, artist and how far in.
+ *  When nothing plays, the song on their profile takes its place and the card plays it. */
+function NowCardSmall({ id, name, song }: { id: string; name: string; song: FavoriteItem | null }): React.JSX.Element | null {
   const n = useNowOf(id)
-  const listening = useListenWith((s) => s.with?.id === id)
   const myUri = usePlayer((s) => (s.paused ? null : s.track?.uri))
   const [, tick] = useState(0)
   useEffect(() => {
@@ -44,66 +45,71 @@ function NowPanel({ id, name, song }: { id: string; name: string; song: Favorite
   const image = live ? live.image : (song?.image ?? null)
   const pos = live && n ? nowPosition(n) : 0
   const pct = live && live.durationMs ? Math.min(100, (pos / live.durationMs) * 100) : 0
-  return (
-    <div className={`nowpanel ${playing ? 'is-playing' : ''} ${live ? 'is-live' : 'is-song'}`}>
-      <div className="nowpanel__sleeve">
-        <span className="nowpanel__disc" aria-hidden="true" style={image ? { backgroundImage: `url("${image}")` } : undefined} />
-        <Cover src={image} radius={14} />
-      </div>
-      <div className="nowpanel__body">
-        <span className="nowpanel__state">
+  const first = name.split(' ')[0]
+  const body = (
+    <>
+      <span className="unow__art">
+        <Cover src={image} radius={12} />
+        {!live && <span className="unow__play">{playing ? <EqBars playing /> : <PlayIcon size={20} />}</span>}
+      </span>
+      <span className="unow__body">
+        <span className="unow__state">
           {live ? (
             <>
               <i className={n!.paused ? '' : 'is-on'} aria-hidden="true" />
-              {n!.paused ? `${name} paused` : `${name} is listening`}
+              {n!.paused ? `${first} paused` : 'Listening now'}
             </>
           ) : (
             'On their profile'
           )}
         </span>
-        <b className="nowpanel__title">{live ? live.name : song!.name}</b>
-        <span className="nowpanel__artist">{live ? live.artists : song!.subtitle}</span>
+        <b className="unow__title">{live ? live.name : song!.name}</b>
+        <span className="unow__artist">{live ? live.artists : song!.subtitle}</span>
         {live && live.durationMs > 0 && (
-          <div className="nowpanel__time">
-            <span className="nowpanel__bar">
+          <span className="unow__time">
+            <span className="unow__bar">
               <i style={{ width: `${pct}%` }} />
             </span>
             <small>
               {formatTime(pos)} / {formatTime(live.durationMs)}
             </small>
-          </div>
+          </span>
         )}
-        <div className="nowpanel__actions">
-          {live ? (
-            <button className={`btn ${listening ? '' : 'btn--accent'}`} onClick={() => (listening ? stopListeningWith() : listenWith(id, name))}>
-              <HeadphonesIcon size={18} />
-              {listening ? 'Stop listening' : 'Listen along'}
-            </button>
-          ) : (
-            <button className="btn btn--accent" onClick={() => void playUris([song!.uri])}>
-              <PlayIcon size={18} />
-              Play
-            </button>
-          )}
-          {live && n?.party && (
-            <button className="btn" onClick={() => joinParty(n.party!)}>
-              Join party
-            </button>
-          )}
-          {live && song && song.uri !== live.uri && (
-            <button className="nowpanel__song" onClick={() => void playUris([song.uri])} title={`Play ${song.name}`}>
-              <Cover src={song.image} size={32} radius={8} />
-              <span>
-                <small>On their profile</small>
-                {song.name}
-              </span>
-            </button>
-          )}
-        </div>
+      </span>
+    </>
+  )
+  if (live)
+    return (
+      <div className={`unow is-live ${playing ? 'is-playing' : ''}`}>
+        {body}
+        {n?.party && (
+          <button className="btn unow__party" onClick={() => joinParty(n.party!)}>
+            Join party
+          </button>
+        )}
       </div>
-    </div>
+    )
+  return (
+    <button className="unow is-song" onClick={() => void playUris([song!.uri])} aria-label={`Play ${song!.name}`}>
+      {body}
+    </button>
   )
 }
+
+/** Listen along, in the header next to Follow, while they play something. */
+function ListenAlongButton({ id, name }: { id: string; name: string }): React.JSX.Element | null {
+  const n = useNowOf(id)
+  const listening = useListenWith((s) => s.with?.id === id)
+  if (!n?.track) return null
+  return (
+    <button className={`btn usoc__listen ${listening ? 'is-on' : ''}`} onClick={() => (listening ? stopListeningWith() : listenWith(id, name))}>
+      <HeadphonesIcon size={18} />
+      {listening ? 'Stop listening' : 'Listen along'}
+    </button>
+  )
+}
+
+type Tab = 'overview' | 'artists' | 'songs' | 'playlists' | 'people'
 
 const maxOf = (a: number | null | undefined, b: number | undefined): number | null => (a == null && b == null ? null : Math.max(a ?? 0, b ?? 0))
 
@@ -112,6 +118,8 @@ export function UserView({ id }: { id: string }): React.JSX.Element {
   const navigate = useApp((s) => s.navigate)
   const openMenu = useApp((s) => s.openMenu)
   const toast = useApp((s) => s.toast)
+  const [tab, setTab] = useState<Tab>('overview')
+  useEffect(() => setTab('overview'), [id])
   const [serverOn, setServerOn] = useState(false)
   useEffect(() => void pulseServerOn().then(setServerOn), [])
   const pulseQ = useQuery(`pulse-user:${id}`, () => window.pulse.people.pulseProfile(id))
@@ -173,9 +181,60 @@ export function UserView({ id }: { id: string }): React.JSX.Element {
   const name = pulse?.displayName || head?.name || id
   const avatar = pulse?.avatar ?? head?.image ?? null
   const playlists = known?.playlists ?? []
+  const people = known?.people ?? []
+  const topArtists = pulse?.snapshot?.topArtists ?? []
+  const topTracks = pulse?.snapshot?.topTracks ?? []
+  // a tab only when there is something in it; Playlists and People wait for Spotify's page
+  const tabs: { key: Tab; label: string }[] = [
+    { key: 'overview', label: 'Overview' },
+    ...(topArtists.length ? [{ key: 'artists' as const, label: 'Top artists' }] : []),
+    ...(topTracks.length ? [{ key: 'songs' as const, label: 'Top songs' }] : []),
+    ...(playlists.length || spotifyPending ? [{ key: 'playlists' as const, label: 'Playlists' }] : []),
+    ...(people.length ? [{ key: 'people' as const, label: 'People' }] : [])
+  ]
+  const shown = tabs.some((t) => t.key === tab) ? tab : 'overview'
+  const handle = id
+
+  const playlistCards = playlists.map((p) => (
+    <MediaCard
+      key={p.id}
+      image={p.image}
+      title={p.name}
+      subtitle={p.followers ? `${p.followers} saves` : 'Playlist'}
+      onOpen={() => navigate({ name: 'playlist', id: p.id })}
+      onPlay={() => void playContext(`spotify:playlist:${p.id}`)}
+    />
+  ))
+  const peopleCards = people.map((u) => (
+    <MediaCard
+      key={u.id}
+      round
+      image={u.image}
+      title={u.name}
+      subtitle={pulseIds.has(u.id) ? <PulseBadge small /> : 'Profile'}
+      onOpen={() => navigate({ name: 'user', id: u.id })}
+      onPrefetch={() => prefetchUser(u.id)}
+    />
+  ))
+  const playlistSkeleton = (
+    <section className="shelf uskel" aria-label="Loading public playlists">
+      <header className="shelf__head">
+        <h2>Public playlists</h2>
+      </header>
+      <div className="uskel__row">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="uskel__card">
+            <span className="skeleton__block uskel__art" />
+            <span className="skeleton__line" />
+            <span className="skeleton__line uskel__short" />
+          </div>
+        ))}
+      </div>
+    </section>
+  )
 
   return (
-    <div className="profile profile--view profile--sleeve">
+    <div className="profile profile--view profile--social">
       <header className="profile__hero">
         <div className="profile__banner bleed">
           {pulse?.banner ? (
@@ -187,31 +246,38 @@ export function UserView({ id }: { id: string }): React.JSX.Element {
             <div className="profile__banner-fallback" />
           )}
         </div>
-        <div className="uprof">
-          {/* who they are: the picture like a record cover, the name, the numbers, the buttons */}
-          <aside className="uprof__id">
-            <div className="uprof__portrait">
-              <Cover src={avatar} radius={36} />
+        <div className="usoc">
+          <div className="usoc__head">
+            <div className="usoc__avatar">
+              <Cover src={avatar} round />
             </div>
-            <h1 className="uprof__name">{name}</h1>
-            {pulse?.tagline && <p className="uprof__tagline">{pulse.tagline}</p>}
-            <div className="uprof__meta">
-              {pulse && <PulseBadge />}
-              {known && !known.partial && (
-                <span className="pstat">
-                  <b>{playlists.length}</b> {playlists.length === 1 ? 'playlist' : 'playlists'}
-                </span>
-              )}
-              <FollowCounts
-                id={id}
-                followers={maxOf(page?.followers, followsQ.data?.followers.length)}
-                following={maxOf(page?.following, followsQ.data?.following.length)}
-              />
+            <div className="usoc__names">
+              <div className="usoc__title">
+                <h1 className="usoc__name">{name}</h1>
+                {pulse && <PulseBadge />}
+              </div>
+              <span className="usoc__handle">
+                <span>@{handle}</span>
+                {pulse?.tagline && <span className="usoc__tagline">{pulse.tagline}</span>}
+              </span>
+              <div className="usoc__stats">
+                {known && !known.partial && (
+                  <span className="pstat">
+                    <b>{playlists.length}</b> {playlists.length === 1 ? 'playlist' : 'playlists'}
+                  </span>
+                )}
+                <FollowCounts
+                  id={id}
+                  followers={maxOf(page?.followers, followsQ.data?.followers.length)}
+                  following={maxOf(page?.following, followsQ.data?.following.length)}
+                />
+              </div>
             </div>
-            <div className="uprof__actions">
+            <div className="usoc__actions">
               {me && serverOn && <FriendButton id={id} name={name} image={avatar} />}
+              {pulse && <ListenAlongButton id={id} name={name} />}
               <button
-                className="icon-btn uprof__more"
+                className="icon-btn usoc__more"
                 aria-label="More"
                 title="More"
                 onClick={(e) => {
@@ -240,14 +306,38 @@ export function UserView({ id }: { id: string }): React.JSX.Element {
                 <MoreIcon size={20} />
               </button>
             </div>
-            {pulse?.bio && <p className="uprof__bio">{pulse.bio}</p>}
-            {pulse?.links?.length ? <ProfileLinks links={pulse.links} /> : null}
-          </aside>
+          </div>
+          {(pulse?.bio || pulse?.links?.length) && (
+            <div className="usoc__about">
+              {pulse?.bio && <p className="usoc__bio">{pulse.bio}</p>}
+              {pulse?.links?.length ? <ProfileLinks links={pulse.links} /> : null}
+            </div>
+          )}
+          {tabs.length > 1 && (
+            <nav className="usoc__tabs" role="tablist" aria-label="Profile sections">
+              {tabs.map((t) => (
+                <button key={t.key} role="tab" aria-selected={shown === t.key} className={shown === t.key ? 'is-on' : ''} onClick={() => setTab(t.key)}>
+                  {shown === t.key && (
+                    <motion.span layoutId="usoc-tab" className="usoc__tabpill" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />
+                  )}
+                  <span className="usoc__tablabel">{t.label}</span>
+                </button>
+              ))}
+            </nav>
+          )}
+        </div>
+      </header>
 
-          {/* what they play: now, the song on their profile, and how your tastes meet */}
-          <section className="uprof__side">
-            {pulse && <NowPanel id={id} name={name} song={pulse.anthem ?? null} />}
-            {pulse && <TasteMatch profile={pulse} name={name} />}
+      <div className="usoc__panel" role="tabpanel">
+        {shown === 'overview' && (
+          <>
+            {pulse && (
+              <div className={`usoc__cards ${topArtists.length ? 'usoc__cards--two' : ''}`}>
+                <NowCardSmall id={id} name={name} song={pulse.anthem ?? null} />
+                <TasteMatch profile={pulse} name={name} />
+              </div>
+            )}
+            {!pulse && <p className="usoc__plain">Not on Pulse yet. Their public playlists and the people they follow are below.</p>}
             {pulse && pulse.blocks.length > 0 && (
               <div className="profile__blocks">
                 {pulse.blocks.map((b) => (
@@ -257,56 +347,57 @@ export function UserView({ id }: { id: string }): React.JSX.Element {
                 ))}
               </div>
             )}
-            {!pulse && <p className="uprof__plain">Not on Pulse yet. Their public playlists and the people they follow are below.</p>}
-          </section>
-        </div>
-      </header>
-
-      {playlists.length > 0 && (
-        <Shelf title="Public playlists">
-          {playlists.map((p) => (
-            <MediaCard
-              key={p.id}
-              image={p.image}
-              title={p.name}
-              subtitle={p.followers ? `${p.followers} saves` : 'Playlist'}
-              onOpen={() => navigate({ name: 'playlist', id: p.id })}
-              onPlay={() => void playContext(`spotify:playlist:${p.id}`)}
-            />
-          ))}
-        </Shelf>
-      )}
-      {(known?.people?.length ?? 0) > 0 && (
-        <Shelf title="Followers and following">
-          {known!.people!.map((u) => (
-            <MediaCard
-              key={u.id}
-              round
-              image={u.image}
-              title={u.name}
-              subtitle={pulseIds.has(u.id) ? <PulseBadge small /> : 'Profile'}
-              onOpen={() => navigate({ name: 'user', id: u.id })}
-              onPrefetch={() => prefetchUser(u.id)}
-            />
-          ))}
-        </Shelf>
-      )}
-      {spotifyPending && !playlists.length && (
-        <section className="shelf uskel" aria-label="Loading public playlists">
-          <header className="shelf__head">
-            <h2>Public playlists</h2>
-          </header>
-          <div className="uskel__row">
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="uskel__card">
-                <span className="skeleton__block uskel__art" />
-                <span className="skeleton__line" />
-                <span className="skeleton__line uskel__short" />
-              </div>
+            {playlists.length > 0 && <Shelf title="Public playlists">{playlistCards}</Shelf>}
+            {people.length > 0 && <Shelf title="Followers and following">{peopleCards}</Shelf>}
+            {spotifyPending && !playlists.length && playlistSkeleton}
+          </>
+        )}
+        {shown === 'artists' && (
+          <div className="usoc__grid usoc__grid--round">
+            {topArtists.map((a) => (
+              <MediaCard
+                key={a.id || a.name}
+                round
+                artistId={a.id}
+                image={a.image}
+                title={a.name}
+                onOpen={() => a.id && navigate({ name: 'artist', id: a.id })}
+                onPrefetch={() => a.id && prefetchArtist(a.id, a.name)}
+                onPlay={() => void playContext(a.uri)}
+              />
             ))}
           </div>
-        </section>
-      )}
+        )}
+        {shown === 'songs' && (
+          <ol className="usoc__songs">
+            {topTracks.map((t, i) => (
+              <li key={t.id || i}>
+                <button
+                  className="usong"
+                  onClick={() =>
+                    void playUris(
+                      topTracks.map((x) => x.uri),
+                      t.uri
+                    )
+                  }
+                >
+                  <span className="usong__n">{i + 1}</span>
+                  <Cover src={t.image} size={48} radius={8} />
+                  <span className="usong__text">
+                    <b>{t.name}</b>
+                    <small>{t.subtitle}</small>
+                  </span>
+                  <span className="usong__play" aria-hidden="true">
+                    <PlayIcon size={16} />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+        {shown === 'playlists' && (playlists.length ? <div className="usoc__grid">{playlistCards}</div> : playlistSkeleton)}
+        {shown === 'people' && <div className="usoc__grid usoc__grid--round">{peopleCards}</div>}
+      </div>
       {(spotifyQ.error || page?.partial) && <p className="muted">Couldn’t read the public playlists from Spotify.</p>}
     </div>
   )
