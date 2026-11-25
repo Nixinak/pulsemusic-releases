@@ -199,7 +199,12 @@ const MIN_SCALE = 0.25
 /** Fraction of the budget in use: halves after a refusal, grows back 10 % every 2 minutes. */
 let scale = (() => {
   try {
-    return Math.min(1, Math.max(MIN_SCALE, Number(localStorage.getItem('pulse-budget2') ?? 1) || 1))
+    const saved = Math.min(1, Math.max(MIN_SCALE, Number(localStorage.getItem('pulse-budget2') ?? 1) || 1))
+    // it grows back while Pulse is closed too (nothing was sent meanwhile), so one refusal
+    // yesterday doesn't keep today's start slow
+    const at = Number(localStorage.getItem('pulse-budget2-at') ?? 0) || 0
+    const steps = at ? Math.floor((Date.now() - at) / (2 * 60_000)) : 0
+    return Math.min(1, saved + 0.1 * Math.max(0, steps))
   } catch {
     return 1
   }
@@ -207,6 +212,7 @@ let scale = (() => {
 const saveScale = (): void => {
   try {
     localStorage.setItem('pulse-budget2', String(scale))
+    localStorage.setItem('pulse-budget2-at', String(Date.now()))
   } catch {
     /* storage unavailable */
   }

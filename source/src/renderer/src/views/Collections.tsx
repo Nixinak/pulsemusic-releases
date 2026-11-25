@@ -1,7 +1,7 @@
 // Album, Artist, Playlist and Liked Songs pages.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, errorText } from '@/lib/store'
-import { useQuery, invalidate } from '@/lib/useQuery'
+import { useQuery, invalidate, peek } from '@/lib/useQuery'
 import * as sp from '@/lib/spotify'
 import { playContext, playUris, shufflePlay, togglePlay, usePlayer } from '@/lib/player'
 import { moveItem } from '@/lib/dragReorder'
@@ -9,7 +9,8 @@ import { PlaylistTools, type ToolTab } from '@/components/PlaylistTools'
 import { PlaylistShare } from '@/components/PlaylistShare'
 import { Recommendations } from '@/components/Recommendations'
 import { formatDuration, plural, year, cleanDescription } from '@/lib/format'
-import type { STrack } from '@/lib/types'
+import type { SPlaylist, STrack } from '@/lib/types'
+import type { PlaylistEntry } from '@/lib/spotify'
 import { motion, useTransform } from 'motion/react'
 import { ErrorState, MediaCard, Shelf, Skeleton, ArtistLinks, usePagePalette, usePageScroll } from '@/components/common'
 import { keys, loadAlbum, loadArtistPopular, loadArtistReleases, prefetchAlbum } from '@/lib/loaders'
@@ -217,6 +218,8 @@ function shiftPos(p: number, from: number, insertBefore: number): number {
   return afterRemove >= target ? afterRemove + 1 : afterRemove
 }
 
+type PlaylistPage = { playlist: SPlaylist; entries: PlaylistEntry[] | null; hidden: number }
+
 export function PlaylistView({ id }: { id: string }): React.JSX.Element {
   const me = useApp((s) => s.me)
   const setModal = useApp((s) => s.setModal)
@@ -229,8 +232,16 @@ export function PlaylistView({ id }: { id: string }): React.JSX.Element {
   const [coverOverride, setCoverOverride] = useState<string | null>(null)
   const saving = useRef(Promise.resolve())
   const key = `playlist:${id}`
-  const q = useQuery(key, async () => {
+  const q = useQuery(key, async (): Promise<PlaylistPage> => {
+    // the copy from last time (shown already) is still right while Spotify's version stamp is
+    // the same: your library list carries the stamp, so an unchanged playlist costs no request
+    const saved = peek<PlaylistPage>(key)
+    // (only a list read from Spotify this session counts, not the one remembered from last time)
+    const lib = useApp.getState()
+    const stamp = lib.playlistsLoaded ? lib.playlists.find((p) => p.id === id)?.snapshot_id : undefined
+    if (saved?.playlist.snapshot_id && stamp && saved.playlist.snapshot_id === stamp) return saved
     const playlist = await sp.getPlaylist(id)
+    if (saved?.entries && playlist.snapshot_id && saved.playlist.snapshot_id === playlist.snapshot_id) return { ...saved, playlist }
     const canSeeItems = playlist.owner.id === me?.id || playlist.collaborative || !!playlist.items
     const data = canSeeItems ? await sp.getPlaylistEntries(id).catch(() => null) : null
     return { playlist, entries: data?.entries ?? null, hidden: data?.hidden ?? 0 }

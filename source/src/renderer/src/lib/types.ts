@@ -61,6 +61,8 @@ export interface SPlaylist {
   owner: { id: string; display_name?: string }
   collaborative: boolean
   public: boolean | null
+  /** Changes whenever the playlist changes: a saved copy with the same one is still right. */
+  snapshot_id?: string
   /** Renamed from `tracks` in February 2026. */
   items?: { total: number; href?: string }
   tracks?: { total: number; href?: string }

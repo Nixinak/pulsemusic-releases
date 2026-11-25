@@ -246,6 +246,11 @@ export const SparkleIcon = (p: P) => (
     <path d="M18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5Z" />
   </Svg>
 )
+export const BoltIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M13 2.5 4.5 13.5h6.5l-1 8 8.5-11h-6.5l1-8Z" />
+  </Svg>
+)
 export const WandIcon = (p: P) => (
   <Svg {...p}>
     <path d="m4 20 10.5-10.5" />

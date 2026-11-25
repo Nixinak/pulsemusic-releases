@@ -81,8 +81,7 @@ export function useQuery<T>(key: string | null, fn: () => Promise<T>): QueryResu
     else if (inMemory) {
       // Already here this session: refresh only when it has gone stale.
       if (Date.now() - (stamp.get(key) ?? 0) > ttl) fetchNow()
-    }
-    else {
+    } else {
       // Show what was saved last time right away; only ask Spotify when it is getting old.
       void readSaved<T>(key).then((hit) => {
         if (!alive) return
@@ -118,6 +117,9 @@ export function useQuery<T>(key: string | null, fn: () => Promise<T>): QueryResu
 
   return { data, error, loading, reload, setData }
 }
+
+/** What is cached for a key right now (from this session or read from disk), without loading. */
+export const peek = <T>(key: string): T | undefined => cache.get(key) as T | undefined
 
 export function invalidate(prefix: string): void {
   for (const k of [...cache.keys()]) if (k.startsWith(prefix)) (cache.delete(k), stamp.delete(k))

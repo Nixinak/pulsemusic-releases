@@ -3,7 +3,8 @@
 // Weekly…), your songs on repeat, new releases from the
 // artists you play, then your artists and playlists.
 import { openFinishTheLine } from '@/components/FinishTheLine'
-import { PlayIcon } from '@/components/Icons'
+import { BoltIcon, PlayIcon } from '@/components/Icons'
+import { connectSpotifyFriends, refreshSpotifyFriends, useSpotifyFriends } from '@/lib/spotifyFriends'
 import { Emo } from '@/components/Emoji'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { homePalette, setPagePalette } from '@/lib/colors'
@@ -209,6 +210,7 @@ export function Home(): React.JSX.Element {
         </section>
       )}
 
+      <SpeedBanner />
       <GameBanner />
 
       <MoodRow />
@@ -260,5 +262,50 @@ function GameBanner(): React.JSX.Element {
         <PlayIcon size={16} /> Play
       </span>
     </button>
+  )
+}
+
+/** While your Spotify account isn't connected, Pulse runs on its own small allowance and has
+ *  to wait a lot. Connected, most requests go through your account: faster, and no bans. */
+function SpeedBanner(): React.JSX.Element | null {
+  const connected = useSpotifyFriends((st) => st.connected)
+  const connecting = useSpotifyFriends((st) => st.connecting)
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return Number(localStorage.getItem('pulse-speed-banner') ?? 0) > Date.now()
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    if (connected === null) void refreshSpotifyFriends(false)
+  }, [connected])
+  if (connected !== false || hidden) return null
+  return (
+    <section className="speedbanner">
+      <span className="speedbanner__mark" aria-hidden="true">
+        <BoltIcon size={22} />
+      </span>
+      <span className="speedbanner__text">
+        <b>Make Pulse faster</b>
+        <small>Sign in to your Spotify account inside Pulse. Pages load through it, with no waiting for Pulse’s small allowance and no risk of a ban.</small>
+      </span>
+      <button className="btn btn--accent" disabled={connecting} onClick={() => void connectSpotifyFriends()}>
+        {connecting ? 'Signing in…' : 'Sign in'}
+      </button>
+      <button
+        className="link"
+        onClick={() => {
+          setHidden(true)
+          try {
+            localStorage.setItem('pulse-speed-banner', String(Date.now() + 7 * 86400_000))
+          } catch {
+            /* storage unavailable */
+          }
+        }}
+      >
+        Not now
+      </button>
+    </section>
   )
 }

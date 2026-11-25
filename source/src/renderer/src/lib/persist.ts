@@ -94,6 +94,11 @@ const RULES: [string, number][] = [
   ['artist-albums:', 12 * 60 * MIN],
   ['artist-appears:', 24 * 60 * MIN],
   ['artist:', 12 * 60 * MIN],
+  ['artist-quick2:', 24 * 60 * MIN],
+  // a playlist page shows at once from last time; the loader then checks Spotify's version
+  // stamp (snapshot) and reads the songs again only when the playlist really changed
+  ['playlist:', 0],
+  ['playlist-embed:', 24 * 60 * MIN],
   ['stats:', 30 * MIN],
   ['home:', 10 * MIN],
   ['lib:', 10 * MIN],
