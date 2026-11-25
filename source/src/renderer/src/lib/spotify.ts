@@ -68,6 +68,14 @@ const learnRealBlock = (): Promise<void> =>
 const appBlocked = (): boolean => Date.now() < blockedUntil
 /** Nothing can reach Spotify right now: the key is blocked and the web player's route is closed. */
 export const rateLimited = (): boolean => appBlocked() && !webRouteOpen()
+/** Pulse's own key in words, for Settings (null when it can be used). */
+export function keyProblem(): string | null {
+  if (!appBlocked()) return null
+  const until = new Date(blockedUntil)
+  const sameDay = until.toDateString() === new Date().toDateString()
+  const when = until.toLocaleString([], sameDay ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'long', hour: '2-digit', minute: '2-digit' })
+  return `Spotify has paused Pulse’s own key until ${when}; until then pages load only through your account.`
+}
 /** When Spotify allows requests again (epoch ms), or 0. The UI shows a notice until then. */
 export const rateLimitedUntil = (): number => (rateLimited() ? blockedUntil : 0)
 

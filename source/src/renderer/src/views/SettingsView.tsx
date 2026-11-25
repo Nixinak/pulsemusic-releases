@@ -7,7 +7,7 @@ import { importSpotifyExport, useHistory } from '@/lib/history'
 import { Toggle } from '@/components/common'
 import { useApp } from '@/lib/store'
 import { usePlayer } from '@/lib/player'
-import { pickImage, refreshWebRoute, requestsToday, webRouteProblem } from '@/lib/spotify'
+import { keyProblem, pickImage, refreshWebRoute, requestsToday, webRouteProblem } from '@/lib/spotify'
 import {
   GLOBAL_KEYS,
   type FontChoice,
@@ -92,6 +92,7 @@ function RequestsRow(): React.JSX.Element {
           <>
             {own.toLocaleString()} with Pulse’s own key (these count toward Spotify’s daily limit), {web.toLocaleString()} through your Spotify account (free).
             {problem ? ` ${problem}` : ''}
+            {keyProblem() ? ` ${keyProblem()}` : ''}
           </>
         }
       >
