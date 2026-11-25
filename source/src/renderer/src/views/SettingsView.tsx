@@ -7,7 +7,7 @@ import { importSpotifyExport, useHistory } from '@/lib/history'
 import { Toggle } from '@/components/common'
 import { useApp } from '@/lib/store'
 import { usePlayer } from '@/lib/player'
-import { pickImage, requestsToday, webRouteOpen } from '@/lib/spotify'
+import { pickImage, refreshWebRoute, requestsToday, webRouteProblem } from '@/lib/spotify'
 import {
   GLOBAL_KEYS,
   type FontChoice,
@@ -54,8 +54,14 @@ function Segmented<T extends string>({
 function RequestsRow(): React.JSX.Element {
   const toast = useApp((s) => s.toast)
   const [t, setT] = useState(() => requestsToday())
+  const [problem, setProblem] = useState(() => webRouteProblem())
   useEffect(() => {
-    const id = window.setInterval(() => setT(requestsToday()), 5000)
+    // check the account route again when Settings opens, so what it says is current
+    void refreshWebRoute().then(() => setProblem(webRouteProblem()))
+    const id = window.setInterval(() => {
+      setT(requestsToday())
+      setProblem(webRouteProblem())
+    }, 5000)
     return () => window.clearInterval(id)
   }, [])
   const sum = (r: Record<string, number>): number => Object.values(r).reduce((a, b) => a + b, 0)
@@ -85,7 +91,7 @@ function RequestsRow(): React.JSX.Element {
         hint={
           <>
             {own.toLocaleString()} with Pulse’s own key (these count toward Spotify’s daily limit), {web.toLocaleString()} through your Spotify account (free).
-            {webRouteOpen() ? '' : ' Your Spotify account isn’t being used right now, so everything counts. Connect it on the Friends page.'}
+            {problem ? ` ${problem}` : ''}
           </>
         }
       >

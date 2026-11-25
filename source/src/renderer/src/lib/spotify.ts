@@ -92,16 +92,34 @@ const shapeOf = (path: string): string => path.split('?')[0].replace(/[A-Za-z0-9
 export const webRouteOpen = (): boolean => webAccount === true && Date.now() >= webBlockedUntil
 const announce = (): void => void window.dispatchEvent(new CustomEvent('pulse:rate-limit', { detail: rateLimitedUntil() }))
 /** Connected isn't enough: the route is used only after Spotify answered a test call on it. */
+/** Why the route is or isn't used, for Settings. */
+let webTest: { connected: boolean; status: number | null } = { connected: false, status: null }
 export async function refreshWebRoute(): Promise<void> {
   const st = await window.pulse.spotifyAccount?.status().catch(() => null)
   const was = webAccount
-  if (!st?.connected) webAccount = false
-  else {
+  if (!st?.connected) {
+    webAccount = false
+    webTest = { connected: false, status: null }
+  } else {
     const r = await window.pulse.spotifyAccount.api('GET', BASE + '/me').catch(() => null)
     webAccount = !!r && r.status >= 200 && r.status < 300
+    webTest = { connected: true, status: r ? r.status : 0 }
+    if (r?.status === 429) blockWeb(r.retryAfter)
     if (!webAccount) console.warn(`[api] web player route not usable (${r ? r.status : 'no answer'}); using Pulse's own key`)
   }
   if (was !== webAccount) announce()
+}
+/** The account route's state in words (null when it's in use). */
+export function webRouteProblem(): string | null {
+  if (webRouteOpen()) return null
+  if (!webTest.connected) return 'Your Spotify account isn’t connected, so everything counts. Connect it on the Friends page.'
+  if (Date.now() < webBlockedUntil)
+    return `Your Spotify account is connected, but Spotify asked it to slow down. Pulse uses it again at ${new Date(webBlockedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+  if (webTest.status === 0) return 'Your Spotify account is connected, but Spotify didn’t answer through it. Pulse tries again soon.'
+  if (webTest.status === 401 || webTest.status === 403)
+    return `Your Spotify account is connected, but Spotify didn’t accept its sign-in (${webTest.status}). Disconnect and connect it again on the Friends page.`
+  if (webTest.status) return `Your Spotify account is connected, but Spotify answered ${webTest.status} through it. Pulse tries again soon.`
+  return 'Checking your Spotify account…'
 }
 void refreshWebRoute()
 setInterval(() => void refreshWebRoute(), 30 * 60_000)
