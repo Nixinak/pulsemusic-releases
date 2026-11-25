@@ -130,6 +130,11 @@ export function webRouteProblem(): string | null {
   return 'Checking your Spotify account…'
 }
 void refreshWebRoute()
+// checked again every 30 minutes; while Spotify refuses the account route, every 5 minutes, so
+// Pulse switches back to it soon after Spotify allows it again (one small request each time)
+setInterval(() => {
+  if (webTest.connected && !webRouteOpen() && Date.now() >= webBlockedUntil) void refreshWebRoute()
+}, 5 * 60_000)
 setInterval(() => void refreshWebRoute(), 30 * 60_000)
 const blockWeb = (secs: number): void => {
   webBlockedUntil = Date.now() + Math.max(60, Math.min(secs || 0, 24 * 3600)) * 1000
