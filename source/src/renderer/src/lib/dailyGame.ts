@@ -12,21 +12,24 @@ import { ensureLikedIndex, useLikedIndex } from './likedIndex'
 
 export type GameId = 'line' | 'intro' | 'cover'
 
-export const GAMES: Record<GameId, { name: string; blurb: string; short: string }> = {
+export const GAMES: Record<GameId, { name: string; blurb: string; short: string; kind: string }> = {
   line: {
     name: 'Finish the Line',
     blurb: 'Five lines from your own songs, stopped mid-line. Type what comes next.',
-    short: 'five lines, stopped mid-line'
+    short: 'five lines, stopped mid-line',
+    kind: 'Type the missing words'
   },
   intro: {
     name: 'Name the Intro',
     blurb: 'Three of your songs from the very first second. Every skip or miss plays a little more.',
-    short: 'three songs from the first second'
+    short: 'three songs from the first second',
+    kind: 'Guess songs from 1 second'
   },
   cover: {
     name: 'Pixel Cover',
     blurb: 'Three album covers from your music, starting as a few big pixels. Name the album before it clears.',
-    short: 'three covers, a few pixels at a time'
+    short: 'three covers, a few pixels at a time',
+    kind: 'Guess albums from pixels'
   }
 }
 
@@ -84,13 +87,27 @@ function readDays(): Record<string, DayResult> {
   }
 }
 
-export const useDailyGame = create<{ days: Record<string, DayResult>; preparing: boolean; open: boolean }>(() => ({
+export const useDailyGame = create<{
+  days: Record<string, DayResult>
+  preparing: boolean
+  open: boolean
+  /** a practice game (any of the three, as often as you like, counted nowhere) */
+  practice: GameId | null
+  /** counts practice games, so "Play again" starts a fresh one */
+  practiceRun: number
+}>(() => ({
   days: readDays(),
   preparing: false,
-  open: false
+  open: false,
+  practice: null,
+  practiceRun: 0
 }))
-export const openDailyGame = (): void => useDailyGame.setState({ open: true })
-export const closeDailyGame = (): void => useDailyGame.setState({ open: false })
+export const openDailyGame = (): void => useDailyGame.setState({ open: true, practice: null })
+export const closeDailyGame = (): void => useDailyGame.setState({ open: false, practice: null })
+/** Practice: open after today's game is played. New songs every time; nothing is recorded. */
+export const openPractice = (game: GameId): void => useDailyGame.setState((s) => ({ open: true, practice: game, practiceRun: s.practiceRun + 1 }))
+/** A seed that is different every practice game. */
+export const practiceSeed = (): string => `practice-${Date.now()}-${Math.random()}`
 
 const dayNumber = (key: string): number => {
   const [y, m, d] = key.split('-').map(Number)
@@ -307,9 +324,9 @@ export const INTRO_ROUNDS = 3
 export const COVER_ROUNDS = 3
 
 /** Name the Intro: three of your songs, the same all day. */
-export async function introRounds(): Promise<PoolTrack[]> {
+export async function introRounds(seed = `${dayKey()}-intro`): Promise<PoolTrack[]> {
   const pool = await todayPool()
-  const rnd = seeded(`${dayKey()}-intro`)
+  const rnd = seeded(seed)
   const out: PoolTrack[] = []
   for (const t of shuffled(pool, rnd)) {
     if (out.length >= INTRO_ROUNDS) break
@@ -321,9 +338,9 @@ export async function introRounds(): Promise<PoolTrack[]> {
 }
 
 /** Pixel Cover: three different albums of yours with a cover, the same all day. */
-export async function coverRounds(): Promise<PoolTrack[]> {
+export async function coverRounds(seed = `${dayKey()}-cover`): Promise<PoolTrack[]> {
   const pool = await todayPool()
-  const rnd = seeded(`${dayKey()}-cover`)
+  const rnd = seeded(seed)
   const out: PoolTrack[] = []
   for (const t of shuffled(pool, rnd)) {
     if (out.length >= COVER_ROUNDS) break
@@ -350,6 +367,43 @@ export function guessPool(today: PoolTrack[]): PoolTrack[] {
   return out
 }
 
+/** Finish the Line's lines from your songs, picked with this seed. */
+async function lineRounds(seed: string): Promise<Round[]> {
+  const rnd = seeded(seed)
+  const pool = shuffled(await todayPool(), rnd)
+  const out: Round[] = []
+  for (let at = 0; at < pool.length && out.length < ROUNDS; at += 6) {
+    const batch = pool.slice(at, at + 6)
+    const found = await Promise.all(
+      batch.map((t) => getLyrics({ id: t.id, name: t.name, artists: t.artists, album: t.album.name, durationMs: t.durationMs }).catch(() => null))
+    )
+    batch.forEach((t, k) => {
+      const lyr = found[k]
+      if (out.length >= ROUNDS || lyr?.kind !== 'synced') return
+      const i = pickLine(lyr.lines, rnd)
+      if (i === null) return
+      const line = lyr.lines[i]
+      const words = line.text.trim().split(/\s+/)
+      const n = Math.min(3, Math.max(1, Math.ceil(words.length / 3)))
+      const hidden = words.slice(-n)
+      if (n === 1 && plain(hidden[0]).length < 2) return
+      out.push({
+        track: { uri: t.uri, name: t.name, artists: t.artists.map((name) => ({ name })) },
+        image: t.image,
+        before: lyr.lines.slice(Math.max(0, i - 2), i).filter((l) => l.text.trim()),
+        line,
+        endMs: lyr.lines[i + 1].timeMs,
+        shownWords: words.slice(0, -n),
+        hidden
+      })
+    })
+  }
+  return out
+}
+
+/** Five new lines for practice (nothing saved). */
+export const practiceLineRounds = (): Promise<Round[]> => lineRounds(practiceSeed())
+
 let preparing: Promise<Round[]> | null = null
 
 /** Finish the Line's rounds: from disk when already picked, otherwise picked now (lyrics read
@@ -364,35 +418,7 @@ export function todayRounds(): Promise<Round[]> {
   }
   preparing ??= (async () => {
     useDailyGame.setState({ preparing: true })
-    const rnd = seeded(today)
-    const pool = shuffled(await todayPool(), rnd)
-    const out: Round[] = []
-    for (let at = 0; at < pool.length && out.length < ROUNDS; at += 6) {
-      const batch = pool.slice(at, at + 6)
-      const found = await Promise.all(
-        batch.map((t) => getLyrics({ id: t.id, name: t.name, artists: t.artists, album: t.album.name, durationMs: t.durationMs }).catch(() => null))
-      )
-      batch.forEach((t, k) => {
-        const lyr = found[k]
-        if (out.length >= ROUNDS || lyr?.kind !== 'synced') return
-        const i = pickLine(lyr.lines, rnd)
-        if (i === null) return
-        const line = lyr.lines[i]
-        const words = line.text.trim().split(/\s+/)
-        const n = Math.min(3, Math.max(1, Math.ceil(words.length / 3)))
-        const hidden = words.slice(-n)
-        if (n === 1 && plain(hidden[0]).length < 2) return
-        out.push({
-          track: { uri: t.uri, name: t.name, artists: t.artists.map((name) => ({ name })) },
-          image: t.image,
-          before: lyr.lines.slice(Math.max(0, i - 2), i).filter((l) => l.text.trim()),
-          line,
-          endMs: lyr.lines[i + 1].timeMs,
-          shownWords: words.slice(0, -n),
-          hidden
-        })
-      })
-    }
+    const out = await lineRounds(today)
     if (out.length >= 2)
       try {
         localStorage.setItem(ROUNDS_KEY, JSON.stringify({ day: today, rounds: out }))

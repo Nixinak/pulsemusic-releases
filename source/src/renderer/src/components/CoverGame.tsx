@@ -12,13 +12,14 @@ import {
   ensureGuessIndex,
   guessPool,
   plainWord as plain,
+  practiceSeed,
   recordToday,
   statsOf,
   todayPool,
   useDailyGame,
   type PoolTrack
 } from '@/lib/dailyGame'
-import { DoneView, GameTop, GuessBox, Marks, Tries, type GuessOption, type Try } from './GameParts'
+import { DoneView, GameTop, PracticeDone, GuessBox, Marks, Tries, type GuessOption, type Try } from './GameParts'
 import { PlayIcon } from './Icons'
 
 /** Pixels across for each try. */
@@ -61,7 +62,7 @@ function Pixels({ src, grid }: { src: string; grid: number }): React.JSX.Element
   return <canvas ref={ref} className="pcover__px" width={grid} height={grid} />
 }
 
-export function CoverGame(): React.JSX.Element {
+export function CoverGame({ practice = false }: { practice?: boolean }): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>('finding')
   const [rounds, setRounds] = useState<PoolTrack[]>([])
   const [pool, setPool] = useState<PoolTrack[]>([])
@@ -100,10 +101,10 @@ export function CoverGame(): React.JSX.Element {
   }, [])
 
   async function start(): Promise<void> {
-    if (statsOf(useDailyGame.getState().days).today) return setPhase('done')
+    if (!practice && statsOf(useDailyGame.getState().days).today) return setPhase('done')
     setPhase('finding')
     ensureGuessIndex()
-    const [list, all] = await Promise.all([coverRounds().catch(() => []), todayPool().catch(() => [])])
+    const [list, all] = await Promise.all([coverRounds(practice ? practiceSeed() : undefined).catch(() => []), todayPool().catch(() => [])])
     if (!alive.current) return
     if (list.length < 2) {
       setError('Couldn’t read your most played songs right now. Try again in a minute.')
@@ -111,7 +112,7 @@ export function CoverGame(): React.JSX.Element {
     }
     setRounds(list)
     setPool(all)
-    recordToday({ game: 'cover', score: 0, max: list.length * POINTS[0], rounds: 0, marks: [] })
+    if (!practice) recordToday({ game: 'cover', score: 0, max: list.length * POINTS[0], rounds: 0, marks: [] })
     setPhase('round')
     window.setTimeout(() => input.current?.focus(), 80)
   }
@@ -137,7 +138,7 @@ export function CoverGame(): React.JSX.Element {
     const nextMarks = [...marks.slice(0, n), all.map((t) => t.kind).join('')]
     setScores(nextScores)
     setMarks(nextMarks)
-    recordToday({ game: 'cover', score: nextScores.reduce((a, b) => a + b, 0), max: rounds.length * POINTS[0], rounds: n + 1, marks: nextMarks })
+    if (!practice) recordToday({ game: 'cover', score: nextScores.reduce((a, b) => a + b, 0), max: rounds.length * POINTS[0], rounds: n + 1, marks: nextMarks })
     setPhase('reveal')
   }
 
@@ -163,7 +164,7 @@ export function CoverGame(): React.JSX.Element {
           )}
         </AnimatePresence>
       </div>
-      <GameTop game="cover" rounds={phase === 'done' ? undefined : progress} score={total} showScore={phase !== 'done'} />
+      <GameTop game="cover" practice={practice} rounds={phase === 'done' ? undefined : progress} score={total} showScore={phase !== 'done'} />
 
       <main className="ftl__stage">
         <AnimatePresence mode="wait">
@@ -269,7 +270,12 @@ export function CoverGame(): React.JSX.Element {
               </div>
             </motion.div>
           )}
-          {phase === 'done' && <DoneView fallbackScore={total} fallbackMax={rounds.length * POINTS[0]} />}
+          {phase === 'done' &&
+            (practice ? (
+              <PracticeDone game="cover" score={total} max={rounds.length * POINTS[0]} marks={marks} />
+            ) : (
+              <DoneView fallbackScore={total} fallbackMax={rounds.length * POINTS[0]} />
+            ))}
         </AnimatePresence>
       </main>
     </motion.div>

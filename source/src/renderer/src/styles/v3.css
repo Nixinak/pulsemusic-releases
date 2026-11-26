@@ -6930,7 +6930,7 @@
   max-width: 100%;
   overflow: hidden;
   color: color-mix(in srgb, var(--text) 72%, transparent);
-  font-family: var(--font-body, inherit);
+  font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0;
@@ -7364,7 +7364,7 @@
   border-radius: 999px;
   background: rgba(61, 220, 132, 0.14);
   color: #7ff0b0;
-  font-family: var(--font-body, inherit);
+  font-family: var(--font-ui);
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0;
@@ -9502,4 +9502,92 @@ html.np-idle * {
   .intro__eq i {
     animation-duration: 2.4s;
   }
+}
+
+/* ---------- Daily games: practice ---------- */
+.gpractice__tag {
+  margin-left: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.gpractice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 18px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.gpractice h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+}
+.gpractice p {
+  margin: 0 0 8px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 14px;
+}
+.gpractice__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.gpractice__game {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 230px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.gpractice__game:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+}
+.gpractice__game:focus-visible {
+  outline: 3px solid #43e08a;
+  outline-offset: 2px;
+}
+.gpractice__game.is-again {
+  border-color: transparent;
+  background: #43e08a;
+  color: #08140d;
+}
+.gpractice__game span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gpractice__game b {
+  font-size: 15px;
+  font-weight: 750;
+}
+.gpractice__game small {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gpractice__game.is-again small {
+  color: rgba(8, 20, 13, 0.7);
 }

@@ -1631,9 +1631,13 @@ export function setPresenceMode(mode: 'dj' | null): void {
 }
 
 let songHidden = false
+let hiddenBy: object | null = null
 /** While a daily game plays a song you have to name, Discord, Windows, the mini player and
- *  song notifications show "A mystery song" instead of what it is. */
-export function hideSong(on: boolean): void {
+ *  song notifications show "A mystery song" instead of what it is. `by` is the game asking: a
+ *  game closing after the next one started doesn't uncover the next one's song. */
+export function hideSong(on: boolean, by: object | null = null): void {
+  if (!on && by && hiddenBy && hiddenBy !== by) return
+  hiddenBy = on ? by : null
   if (on === songHidden) return
   songHidden = on
   if (republish) republish()

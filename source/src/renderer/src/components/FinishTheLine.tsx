@@ -7,8 +7,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { livePosition, playUris, togglePlay, usePlayer } from '@/lib/player'
-import { closeDailyGame, plainWord as plain, recordToday, statsOf, todayRounds, useDailyGame, type Round } from '@/lib/dailyGame'
-import { DoneView, GameTop, wait } from './GameParts'
+import { closeDailyGame, plainWord as plain, practiceLineRounds, recordToday, statsOf, todayRounds, useDailyGame, type Round } from '@/lib/dailyGame'
+import { DoneView, GameTop, PracticeDone, wait } from './GameParts'
 import { PlayIcon } from './Icons'
 
 type Phase = 'finding' | 'listening' | 'guess' | 'reveal' | 'done' | 'error'
@@ -36,7 +36,7 @@ function scoreWord(guess: string | undefined, want: string): number {
   return w.length >= 4 && distance(g, w) <= 1 ? 60 : 0
 }
 
-export function LineGame(): React.JSX.Element {
+export function LineGame({ practice = false }: { practice?: boolean }): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>('finding')
   const [rounds, setRounds] = useState<Round[]>([])
   const [n, setN] = useState(0)
@@ -66,11 +66,11 @@ export function LineGame(): React.JSX.Element {
 
   async function start(): Promise<void> {
     // one game a day: played already, it opens on today's result
-    if (statsOf(useDailyGame.getState().days).today) return setPhase('done')
+    if (!practice && statsOf(useDailyGame.getState().days).today) return setPhase('done')
     setPhase('finding')
     setN(0)
     setScores([])
-    const list = await todayRounds().catch(() => [])
+    const list = await (practice ? practiceLineRounds() : todayRounds()).catch(() => [])
     if (!alive.current) return
     if (list.length < 2) {
       setError('Couldn’t find enough of your songs with timed lyrics. Play some more music and try again.')
@@ -78,7 +78,7 @@ export function LineGame(): React.JSX.Element {
     }
     setRounds(list)
     // it counts as today's game from the first line on, even if it's left halfway
-    recordToday({ game: 'line', score: 0, max: list.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: 0 })
+    if (!practice) recordToday({ game: 'line', score: 0, max: list.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: 0 })
     void playRound(list[0])
   }
 
@@ -127,7 +127,8 @@ export function LineGame(): React.JSX.Element {
     const got = r.hidden.reduce((sum, w, i) => sum + scoreWord(guesses[i], w), 0)
     const all = [...scores.slice(0, n), got]
     setScores(all)
-    recordToday({ game: 'line', score: all.reduce((a, b) => a + b, 0), max: rounds.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: n + 1 })
+    if (!practice)
+      recordToday({ game: 'line', score: all.reduce((a, b) => a + b, 0), max: rounds.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: n + 1 })
     setPhase('reveal')
     // the line plays, so you hear the answer
     if (usePlayer.getState().paused) await togglePlay()
@@ -165,6 +166,7 @@ export function LineGame(): React.JSX.Element {
       </div>
       <GameTop
         game="line"
+        practice={practice}
         rounds={phase === 'done' ? undefined : rounds.map((_, i) => (i < n ? (scores[i] ? 'hit' : 'miss') : i === n ? 'now' : ''))}
         score={total}
         showScore={phase !== 'done'}
@@ -287,7 +289,7 @@ export function LineGame(): React.JSX.Element {
               </div>
             </motion.div>
           )}
-          {phase === 'done' && <DoneView fallbackScore={total} fallbackMax={max} />}
+          {phase === 'done' && (practice ? <PracticeDone game="line" score={total} max={max} /> : <DoneView fallbackScore={total} fallbackMax={max} />)}
         </AnimatePresence>
       </main>
     </motion.div>

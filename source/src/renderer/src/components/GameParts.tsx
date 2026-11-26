@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { useApp } from '@/lib/store'
-import { GAMES, closeDailyGame, plainWord as plain, statsOf, tomorrowGame, useDailyGame, type GameId } from '@/lib/dailyGame'
+import { GAMES, closeDailyGame, openPractice, plainWord as plain, statsOf, tomorrowGame, useDailyGame, type GameId } from '@/lib/dailyGame'
 import { CloseIcon, HeadphonesIcon, ImageIcon, MicIcon } from './Icons'
 
 export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
@@ -27,9 +27,11 @@ export function GameTop({
   game,
   rounds,
   score,
-  showScore
+  showScore,
+  practice
 }: {
   game: GameId
+  practice?: boolean
   /** one entry per round: done right, done wrong, now, or still to come */
   rounds?: ('hit' | 'miss' | 'now' | '')[]
   score?: number
@@ -39,6 +41,7 @@ export function GameTop({
     <header className="ftl__top">
       <span className="ftl__brand">
         <GameIcon game={game} /> {GAMES[game].name}
+        {practice && <span className="gpractice__tag">Practice</span>}
       </span>
       {rounds && rounds.length > 0 && (
         <span className="ftl__progress" aria-label={`Round ${rounds.indexOf('now') + 1} of ${rounds.length}`}>
@@ -111,6 +114,54 @@ export function DoneView({ fallbackScore = 0, fallbackMax = 1 }: { fallbackScore
         <button className="btn btn--accent" onClick={share}>
           Challenge a friend
         </button>
+        <button className="btn" onClick={closeDailyGame}>
+          Close
+        </button>
+      </div>
+      <PracticePicker />
+    </motion.div>
+  )
+}
+
+/** Practice any of the games, as often as you like. Shown once today's game is played. */
+export function PracticePicker({ again }: { again?: GameId }): React.JSX.Element {
+  const order: GameId[] = again ? [again, ...(['line', 'intro', 'cover'] as GameId[]).filter((g) => g !== again)] : ['line', 'intro', 'cover']
+  return (
+    <section className="gpractice" aria-label="Practice">
+      <h3>{again ? 'Another round?' : 'Practice'}</h3>
+      <p>New songs every time. It doesn’t count towards your streak or your stats.</p>
+      <div className="gpractice__list">
+        {order.map((g) => (
+          <button key={g} className={`gpractice__game ${g === again ? 'is-again' : ''}`} onClick={() => openPractice(g)}>
+            <GameIcon game={g} size={20} />
+            <span>
+              <b>{g === again ? 'Play again' : GAMES[g].name}</b>
+              <small>{g === again ? GAMES[g].name : GAMES[g].kind}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** The end of a practice game: its score, then another one. */
+export function PracticeDone({ game, score, max, marks }: { game: GameId; score: number; max: number; marks?: string[] }): React.JSX.Element {
+  return (
+    <motion.div key="done" className="ftl__center ftl__done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
+      <small>Practice score</small>
+      <b className="ftl__total">{score.toLocaleString()}</b>
+      {marks?.length ? (
+        <div className="gmarks__list">
+          {marks.map((m, i) => (
+            <Marks key={i} marks={m} />
+          ))}
+        </div>
+      ) : (
+        <p className="ftl__hint">{Math.round((score / Math.max(1, max)) * 100)}% of the words.</p>
+      )}
+      <PracticePicker again={game} />
+      <div className="ftl__actions">
         <button className="btn" onClick={closeDailyGame}>
           Close
         </button>

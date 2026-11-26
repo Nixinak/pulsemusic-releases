@@ -15,13 +15,14 @@ import {
   guessPool,
   introRounds,
   plainWord as plain,
+  practiceSeed,
   recordToday,
   statsOf,
   todayPool,
   useDailyGame,
   type PoolTrack
 } from '@/lib/dailyGame'
-import { DoneView, GameTop, GuessBox, Marks, Tries, wait, type GuessOption, type Try } from './GameParts'
+import { DoneView, GameTop, PracticeDone, GuessBox, Marks, Tries, wait, type GuessOption, type Try } from './GameParts'
 import { PlayIcon } from './Icons'
 
 /** How much of the song each try opens, like Heardle. */
@@ -51,7 +52,7 @@ function waveOf(id: string): number[] {
 
 const fmt = (ms: number): string => `${Math.round(ms / 1000)} s`
 
-export function IntroGame(): React.JSX.Element {
+export function IntroGame({ practice = false }: { practice?: boolean }): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>('finding')
   const [rounds, setRounds] = useState<PoolTrack[]>([])
   const [pool, setPool] = useState<PoolTrack[]>([])
@@ -64,6 +65,8 @@ export function IntroGame(): React.JSX.Element {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const run = useRef(0)
+  /** who hid the song (see hideSong) */
+  const owner = useRef({})
   const alive = useRef(true)
   /** the song now in the player for this game, so a replay only seeks back */
   const loaded = useRef<string | null>(null)
@@ -92,17 +95,17 @@ export function IntroGame(): React.JSX.Element {
     return () => {
       alive.current = false
       run.current++
-      hideSong(false)
+      hideSong(false, owner.current)
       window.removeEventListener('keydown', onKey)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function start(): Promise<void> {
-    if (statsOf(useDailyGame.getState().days).today) return setPhase('done')
+    if (!practice && statsOf(useDailyGame.getState().days).today) return setPhase('done')
     setPhase('finding')
     ensureGuessIndex()
-    const [list, all] = await Promise.all([introRounds().catch(() => []), todayPool().catch(() => [])])
+    const [list, all] = await Promise.all([introRounds(practice ? practiceSeed() : undefined).catch(() => []), todayPool().catch(() => [])])
     if (!alive.current) return
     if (list.length < 2) {
       setError('Couldn’t read your most played songs right now. Try again in a minute.')
@@ -111,8 +114,8 @@ export function IntroGame(): React.JSX.Element {
     setRounds(list)
     setPool(all)
     // it counts as today's game from the first song on, even if it's left halfway
-    recordToday({ game: 'intro', score: 0, max: list.length * POINTS[0], rounds: 0, marks: [] })
-    hideSong(true)
+    if (!practice) recordToday({ game: 'intro', score: 0, max: list.length * POINTS[0], rounds: 0, marks: [] })
+    hideSong(true, owner.current)
     setPhase('round')
   }
 
@@ -195,14 +198,15 @@ export function IntroGame(): React.JSX.Element {
     const nextMarks = [...marks.slice(0, n), all.map((t) => t.kind).join('')]
     setScores(nextScores)
     setMarks(nextMarks)
-    recordToday({
-      game: 'intro',
-      score: nextScores.reduce((a, b) => a + b, 0),
-      max: rounds.length * POINTS[0],
-      rounds: n + 1,
-      marks: nextMarks
-    })
-    hideSong(false)
+    if (!practice)
+      recordToday({
+        game: 'intro',
+        score: nextScores.reduce((a, b) => a + b, 0),
+        max: rounds.length * POINTS[0],
+        rounds: n + 1,
+        marks: nextMarks
+      })
+    hideSong(false, owner.current)
     setHead(FULL)
     setPhase('reveal')
     // the answer plays on, like Heardle
@@ -226,7 +230,7 @@ export function IntroGame(): React.JSX.Element {
     setTries([])
     setHead(0)
     setNotice('')
-    hideSong(true)
+    hideSong(true, owner.current)
     setPhase('round')
   }
 
@@ -244,7 +248,7 @@ export function IntroGame(): React.JSX.Element {
           )}
         </AnimatePresence>
       </div>
-      <GameTop game="intro" rounds={phase === 'done' ? undefined : progress} score={total} showScore={phase !== 'done'} />
+      <GameTop game="intro" practice={practice} rounds={phase === 'done' ? undefined : progress} score={total} showScore={phase !== 'done'} />
 
       <main className="ftl__stage">
         <AnimatePresence mode="wait">
@@ -360,7 +364,12 @@ export function IntroGame(): React.JSX.Element {
               )}
             </motion.div>
           )}
-          {phase === 'done' && <DoneView fallbackScore={total} fallbackMax={rounds.length * POINTS[0]} />}
+          {phase === 'done' &&
+            (practice ? (
+              <PracticeDone game="intro" score={total} max={rounds.length * POINTS[0]} marks={marks} />
+            ) : (
+              <DoneView fallbackScore={total} fallbackMax={rounds.length * POINTS[0]} />
+            ))}
         </AnimatePresence>
       </main>
     </motion.div>

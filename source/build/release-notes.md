@@ -6,6 +6,7 @@
   - **Finish the Line**: five lines stopped mid-line, type what comes next.
   - **Name the Intro** (new): like Heardle. Three songs from their very first second; each skip or wrong guess plays a longer piece (1, 2, 4, 7, 11, then 16 seconds), six tries per song. While a song is still a mystery, Discord, Windows and the mini player only say "A mystery song".
   - **Pixel Cover** (new): three album covers that start as 4 by 4 big pixels and get sharper with each try. Name the album, then play it if you like.
+  - **Practice**: once today's game is played, pick any of the three and play it as often as you like, with new songs every time. Practice doesn't count towards your streak or your stats.
   - "Challenge a friend" copies your result with a row of squares per song, like the games you know.
 - **Save other people's playlists**: a heart on any playlist that isn't yours puts it in your library and sidebar.
 - **Opens with Windows, visibly**: started at sign-in, Pulse now opens its window instead of hiding in the tray. If you liked it quiet, turn on Settings, General, Start in the tray.
