@@ -11,6 +11,7 @@ import './styles/recap.css'
 import './styles/pages.css'
 import './styles/v2.css'
 import './styles/v3.css'
+import './styles/matte.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(

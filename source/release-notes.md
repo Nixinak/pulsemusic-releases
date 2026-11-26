@@ -1,12 +1,11 @@
-## Pulse Music 1.8.1
+## Pulse Music 1.8.2
 
-- **Finish the Line, a lyrics game**: Pulse plays one of your most played songs and stops right before a line. Type the missing words, then hear the line and see what you got. Five rounds, points, your best score, and a line to copy and send to a friend. Start it from Home or the command palette (Ctrl K).
-- **Lyrics, the Words look**: words that rhyme across nearby lines share a colour, so you see the rhyme scheme as it's rapped. Long-held words fill up while they're sung, ad-libs in brackets show off to the side, and the chorus brings the cover's colours in softly.
-- **Your profile has the new layout too**: cover, round picture over its edge, tabs (Overview, Top artists, Top songs, Playlists), your profile song and this month in numbers side by side. Editing works the same.
-- **Artist pages show your liked songs by that artist**, with Play and Shuffle. Pulse remembers your liked songs on disk and checks only the newest ones each time, so this barely touches Spotify's limits.
+- **A new look, Matte**: solid panels instead of glass, titles set like a gig poster, the cover's colour lighting the page from the top, tighter corners. The layout is the same. It's also lighter for the computer to draw. The glass look is one click away: Settings, Appearance, Look.
+- **Home loads at once**: the cover ring waited up to ten minutes after a restart (it was queued behind background work). Now it loads with the rest of the page.
+- **Finish the Line is a daily game**: one game a day, the same five lines all day, ready before you press Play (no more long loading). Home shows today's game, your streak of days in a row, or today's result. Add a "Finish the Line streak" block to your profile to show games played, streaks, best score and words right; visitors see it too.
+- **Save other people's playlists**: a heart on any playlist that isn't yours puts it in your library and sidebar.
+- **Full screen Now Playing**: when the mouse rests, everything but the cover and the lyrics fades away, the window buttons and the mouse too.
 - **Faster, with the same care for Spotify's limits**:
-  - Playlists open at once from last time. Pulse reads the songs again only when the playlist really changed (Spotify's version stamp says so), so an unchanged playlist costs no request at all.
-  - After Spotify once slowed Pulse down, its allowance now recovers while the app is closed too, so the next start isn't slow.
-  - Home suggests signing in to your Spotify account inside Pulse when you haven't: pages then load through your account, without waiting for Pulse's small allowance and without the risk of a ban.
-- Someone's profile no longer shows their @username.
-- The search field no longer cuts its text off; it shows Ctrl F while closed.
+  - Playlists open at once from last time and read the songs again only when the playlist really changed.
+  - After Spotify once slowed Pulse down, its allowance recovers while the app is closed too.
+  - Settings says why your Spotify account isn't being used right now, and until when Spotify has paused Pulse's own key.

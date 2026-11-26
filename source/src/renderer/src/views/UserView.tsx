@@ -2,6 +2,7 @@
 // from Spotify. A cover on top, the picture over its edge, the name and numbers beside it, then
 // tabs: Overview (what they play now, your taste match, their blocks), Top artists, Top songs,
 // Playlists and People.
+import { TheirGameBlock } from '@/components/GameBlock'
 import { useEffect, useState } from 'react'
 import { TasteMatch } from '@/components/TasteMatch'
 import { useApp } from '@/lib/store'
@@ -415,6 +416,8 @@ function ItemRow({ item, onOpen }: { item: PulseItem; onOpen: () => void }): Rea
 function ReadBlock({ block, profile }: { block: PulseProfile['blocks'][number]; profile: PulseProfile }): React.JSX.Element | null {
   const navigate = useApp((s) => s.navigate)
   switch (block.type) {
+    case 'game':
+      return <TheirGameBlock block={block} />
     case 'text':
       return (
         <Glass radius={22} tone="clear" bezel={14} refraction={30} className="pblock__card">

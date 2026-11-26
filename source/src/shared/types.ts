@@ -36,6 +36,9 @@ export interface Settings {
   wordLyrics: boolean
   /** Interface font. */
   font: FontChoice
+  /** The app's look: 'matte' (solid panels, poster titles; the default since 1.8.2) or 'glass'
+   *  (the liquid glass look from before, kept one click away). */
+  look?: 'matte' | 'glass'
   /** Compact shrinks rows, covers and spacing. */
   density: 'comfortable' | 'compact'
   /** AI DJ: which model answers, how it speaks and in which language. */
@@ -168,6 +171,9 @@ export type ProfileBlock =
   | { id: string; type: 'top-tracks' }
   | { id: string; type: 'playlist'; playlistId: string }
   | { id: string; type: 'stats' }
+  /** Finish the Line, the daily lyrics game: the numbers are copied in after each game, so
+   *  visitors see them too. */
+  | { id: string; type: 'game'; played?: number; streak?: number; bestStreak?: number; best?: number; avg?: number; at?: string }
   | {
       id: string
       type: 'favorites'

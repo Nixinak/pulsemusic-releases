@@ -1,17 +1,7 @@
 // Liquid glass surface: refraction via an SVG displacement filter used as a backdrop-filter.
 // "Full" quality bends and splits the backdrop at the edges (chromatic dispersion);
 // "Lite" falls back to a plain frosted blur.
-import {
-  forwardRef,
-  useEffect,
-  useId,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type HTMLAttributes
-} from 'react'
+import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react'
 import { useApp } from '@/lib/store'
 
 export interface GlassProps extends HTMLAttributes<HTMLDivElement> {
@@ -113,13 +103,13 @@ if (typeof window !== 'undefined') {
 
 export const Glass = forwardRef<HTMLDivElement, GlassProps>(function Glass(
   {
-    radius = 24,
+    radius: radiusIn = 24,
     bezel = 18,
     refraction = 60,
     blur = 10,
     tone = 'regular',
     interactive = false,
-    simple = false,
+    simple: simpleIn = false,
     className = '',
     style,
     children,
@@ -128,6 +118,11 @@ export const Glass = forwardRef<HTMLDivElement, GlassProps>(function Glass(
   outerRef
 ) {
   const quality = useApp((s) => s.settings.glassQuality)
+  // the Matte look: solid panels with tighter corners (pills stay pills) and no refraction,
+  // which is also much lighter to draw
+  const matte = useApp((s) => (s.settings.look ?? 'matte') === 'matte')
+  const radius = matte && radiusIn < 100 ? Math.min(radiusIn, 16) : radiusIn
+  const simple = simpleIn || matte
   const ref = useRef<HTMLDivElement>(null)
   useImperativeHandle(outerRef, () => ref.current as HTMLDivElement)
   const [size, setSize] = useState({ w: 0, h: 0 })
@@ -207,12 +202,7 @@ export const Glass = forwardRef<HTMLDivElement, GlassProps>(function Glass(
   }
 
   return (
-    <div
-      ref={ref}
-      className={`glass glass--${tone} ${interactive ? 'glass--interactive' : ''} ${className}`}
-      style={glassStyle}
-      {...rest}
-    >
+    <div ref={ref} className={`glass glass--${tone} ${interactive ? 'glass--interactive' : ''} ${className}`} style={glassStyle} {...rest}>
       {refracts && shown && (
         <svg className="glass__defs" width="0" height="0" aria-hidden="true">
           <filter

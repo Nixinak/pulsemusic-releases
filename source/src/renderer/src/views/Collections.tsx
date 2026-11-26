@@ -210,6 +210,42 @@ export function FollowButton({ uri }: { uri: string }): React.JSX.Element {
 
 /* ---------- Playlist ---------- */
 
+/** A heart on someone else's playlist: saves it to your library, so it shows in your sidebar.
+ *  Whether it's saved comes from your library list, so the button costs no request. */
+function SavePlaylistButton({ playlist }: { playlist: SPlaylist }): React.JSX.Element {
+  const saved = useApp((s) => s.playlists.some((p) => p.id === playlist.id))
+  const toast = useApp((s) => s.toast)
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      className={`icon-btn icon-btn--lg plsave ${saved ? 'is-on' : ''}`}
+      aria-label={saved ? 'Remove from your library' : 'Save to your library'}
+      aria-pressed={saved}
+      title={saved ? 'Remove from your library' : 'Save to your library'}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true)
+        const next = !saved
+        // shows up (or goes) in the sidebar at once; Spotify's list follows
+        useApp.setState((s) => ({ playlists: next ? [...s.playlists, playlist] : s.playlists.filter((p) => p.id !== playlist.id) }))
+        try {
+          if (next) await sp.saveToLibrary([playlist.uri])
+          else await sp.removeFromLibrary([playlist.uri])
+          toast(next ? 'Saved to your library' : 'Removed from your library')
+          void useApp.getState().refreshPlaylists()
+        } catch (e) {
+          useApp.setState((s) => ({ playlists: next ? s.playlists.filter((p) => p.id !== playlist.id) : [...s.playlists, playlist] }))
+          toast(errorText(e), 'error')
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      <HeartIcon size={22} filled={saved} />
+    </button>
+  )
+}
+
 /** Where an item at real position `p` ends up after Spotify moves `from` to before `insertBefore`. */
 function shiftPos(p: number, from: number, insertBefore: number): number {
   const target = insertBefore > from ? insertBefore - 1 : insertBefore
@@ -404,6 +440,7 @@ export function PlaylistView({ id }: { id: string }): React.JSX.Element {
             uris={tracks?.map((t) => t.uri)}
             extra={
               <>
+                {!owned && <SavePlaylistButton playlist={playlist} />}
                 {editable && entries && (
                   <button className="icon-btn icon-btn--lg" aria-label="Playlist tools" title="Playlist tools" onClick={() => openTools('clean')}>
                     <ToolsIcon size={20} />

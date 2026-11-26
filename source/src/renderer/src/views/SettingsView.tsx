@@ -599,6 +599,17 @@ export function SettingsView({ onSignOut }: { onSignOut: () => void }): React.JS
               ]}
             />
           </Row>
+          <Row title="Look" hint="Matte: solid panels and poster titles, lighter on the computer. Glass: the liquid glass look from before.">
+            <Segmented<'matte' | 'glass'>
+              id="look"
+              value={settings.look ?? 'matte'}
+              onChange={(look) => void update({ look })}
+              options={[
+                { value: 'matte', label: 'Matte' },
+                { value: 'glass', label: 'Glass' }
+              ]}
+            />
+          </Row>
           <div className="srow srow--stack">
             <div className="srow__text">
               <span className="srow__title">Font</span>

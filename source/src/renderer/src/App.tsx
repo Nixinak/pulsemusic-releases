@@ -56,6 +56,7 @@ function useTheme(): void {
     root.classList.toggle('reduce-motion', settings.reduceMotion)
     root.dataset.glass = settings.glassQuality
     root.dataset.font = settings.font
+    root.dataset.look = settings.look ?? 'matte'
     root.dataset.density = settings.density
     root.dataset.render = settings.renderMode ?? 'performance'
     const colors = settings.bgPalette === 'custom' ? settings.customColors : PRESETS.find((p) => p.id === settings.bgPalette)?.colors

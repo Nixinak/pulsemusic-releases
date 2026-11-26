@@ -1,6 +1,7 @@
 // Your profile, laid out like everyone else's: the cover on top, your picture over its edge, the
 // name and numbers beside it, then tabs. Overview holds your profile song, this month in numbers
 // and your blocks (rearranged in Edit profile).
+import { MyGameBlock } from '@/components/GameBlock'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
@@ -128,6 +129,7 @@ export function ProfileView(): React.JSX.Element {
         }
       },
       { label: 'Your month in numbers', onSelect: () => add({ id: newBlockId(), type: 'stats' }) },
+      ...(profile.blocks.some((b) => b.type === 'game') ? [] : [{ label: 'Finish the Line streak', onSelect: () => add({ id: newBlockId(), type: 'game' }) }]),
       {
         label: 'Favourites',
         submenu: [
@@ -593,6 +595,8 @@ function Block({ block, editing, onPatch }: { block: ProfileBlock; editing: bool
       return <PlaylistBlock id={block.playlistId} />
     case 'stats':
       return <StatsBlock />
+    case 'game':
+      return <MyGameBlock />
     case 'favorites':
       return <FavoritesBlock block={block} editing={editing} onPatch={onPatch} />
   }

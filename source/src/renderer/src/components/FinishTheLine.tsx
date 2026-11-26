@@ -1,45 +1,22 @@
-// Finish the Line: a lyrics game on your own music. Pulse plays one of your most played songs from
-// a few seconds before a line and stops right as it starts; you type the missing words, then the
-// line plays and the words show up, right or wrong. Five rounds, a score and your best.
-// The lyrics come from where the lyrics view gets them (no Web API cost). Each round sends one
-// play request; pausing and resuming go through the player in Pulse itself when it plays here.
+// Finish the Line, the daily lyrics game. Pulse plays one of your most played songs from a few
+// seconds before a line and stops right as it starts; you type the missing words, then the line
+// plays and the words show up, right or wrong. Five rounds, once a day, with a streak of days.
+// Today's lines are prepared ahead (see lib/dailyGame.ts), so the game starts at once. Each round
+// sends one play request; pausing and resuming go through the player in Pulse itself when it
+// plays here.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { create } from 'zustand'
-import * as sp from '@/lib/spotify'
-import type { STrack } from '@/lib/types'
-import { getLyrics, type SyncedLine } from '@/lib/lyrics'
 import { livePosition, playUris, togglePlay, usePlayer } from '@/lib/player'
 import { useApp } from '@/lib/store'
+import { plainWord as plain, recordToday, statsOf, todayRounds, useDailyGame, type Round } from '@/lib/dailyGame'
 import { CloseIcon, MicIcon, PlayIcon } from './Icons'
-
-const ROUNDS = 5
-const BEST_KEY = 'pulse-ftl-best'
 
 export const useFinishTheLine = create<{ open: boolean }>(() => ({ open: false }))
 export const openFinishTheLine = (): void => useFinishTheLine.setState({ open: true })
 
-interface Round {
-  track: STrack
-  image: string | null
-  /** the lines sung just before, shown while it plays */
-  before: SyncedLine[]
-  line: SyncedLine
-  /** where the line ends (the next line starts) */
-  endMs: number
-  shownWords: string[]
-  hidden: string[]
-}
-
 type Phase = 'finding' | 'listening' | 'guess' | 'reveal' | 'done' | 'error'
-
-const plain = (w: string): string =>
-  w
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]/g, '')
 
 function distance(a: string, b: string): number {
   const d = Array.from({ length: b.length + 1 }, (_, i) => i)
@@ -64,50 +41,12 @@ function scoreWord(guess: string | undefined, want: string): number {
   return w.length >= 4 && distance(g, w) <= 1 ? 60 : 0
 }
 
-/** A line worth guessing: well into the song, 4 to 10 words, no ad-libs, with room after it. */
-function pickLine(lines: SyncedLine[]): { at: number; line: SyncedLine } | null {
-  const ok: number[] = []
-  lines.forEach((l, i) => {
-    const words = l.text.trim().split(/\s+/).filter(Boolean)
-    const next = lines[i + 1]
-    if (i < 2 || l.timeMs < 15_000 || !next || next.timeMs - l.timeMs < 1800) return
-    if (words.length < 4 || words.length > 10 || /[()[\]]/.test(l.text)) return
-    if (!lines[i - 1]?.text.trim()) return
-    ok.push(i)
-  })
-  if (!ok.length) return null
-  const at = ok[Math.floor(Math.random() * ok.length)]
-  return { at, line: lines[at] }
-}
-
-async function findRounds(): Promise<Round[]> {
-  const [short, mid] = await Promise.all([sp.getTopTracks('short_term', 20).catch(() => null), sp.getTopTracks('medium_term', 50).catch(() => null)])
-  const pool = [...(short?.items ?? []), ...(mid?.items ?? [])].filter((t, i, l) => t?.id && l.findIndex((x) => x.id === t.id) === i)
-  pool.sort(() => Math.random() - 0.5)
-  const out: Round[] = []
-  for (const t of pool) {
-    if (out.length >= ROUNDS) break
-    const lyr = await getLyrics({ id: t.id, name: t.name, artists: t.artists.map((a) => a.name), album: t.album?.name ?? '', durationMs: t.duration_ms }).catch(
-      () => null
-    )
-    if (lyr?.kind !== 'synced') continue
-    const pick = pickLine(lyr.lines)
-    if (!pick) continue
-    const words = pick.line.text.trim().split(/\s+/)
-    const n = Math.min(3, Math.max(1, Math.ceil(words.length / 3)))
-    const hidden = words.slice(-n)
-    if (hidden.some((w) => plain(w).length < 2) && n === 1) continue
-    out.push({
-      track: t,
-      image: sp.pickImage(t.album?.images, 640),
-      before: lyr.lines.slice(Math.max(0, pick.at - 2), pick.at).filter((l) => l.text.trim()),
-      line: pick.line,
-      endMs: lyr.lines[pick.at + 1].timeMs,
-      shownWords: words.slice(0, -n),
-      hidden
-    })
-  }
-  return out
+/** How long until the next day's game, like "5 h 12 min". */
+function untilTomorrow(): string {
+  const now = new Date()
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  const mins = Math.max(1, Math.round((next.getTime() - now.getTime()) / 60_000))
+  return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`
 }
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
@@ -129,7 +68,8 @@ function Game(): React.JSX.Element {
   const alive = useRef(true)
   const run = useRef(0)
   const inputs = useRef<(HTMLInputElement | null)[]>([])
-  const best = Number(localStorage.getItem(BEST_KEY) ?? 0)
+  const days = useDailyGame((st) => st.days)
+  const stats = statsOf(days)
   const close = (): void => useFinishTheLine.setState({ open: false })
 
   useEffect(() => {
@@ -148,16 +88,20 @@ function Game(): React.JSX.Element {
   }, [])
 
   async function start(): Promise<void> {
+    // one game a day: played already, it opens on today's result
+    if (statsOf(useDailyGame.getState().days).today) return setPhase('done')
     setPhase('finding')
     setN(0)
     setScores([])
-    const list = await findRounds().catch(() => [])
+    const list = await todayRounds().catch(() => [])
     if (!alive.current) return
     if (list.length < 2) {
       setError('Couldn’t find enough of your songs with timed lyrics. Play some more music and try again.')
       return setPhase('error')
     }
     setRounds(list)
+    // it counts as today's game from the first line on, even if it's left halfway
+    recordToday({ score: 0, max: list.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: 0 })
     void playRound(list[0])
   }
 
@@ -204,7 +148,9 @@ function Game(): React.JSX.Element {
   async function submit(): Promise<void> {
     const r = rounds[n]
     const got = r.hidden.reduce((sum, w, i) => sum + scoreWord(guesses[i], w), 0)
-    setScores((s) => [...s.slice(0, n), got])
+    const all = [...scores.slice(0, n), got]
+    setScores(all)
+    recordToday({ score: all.reduce((a, b) => a + b, 0), max: rounds.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: n + 1 })
     setPhase('reveal')
     // the line plays, so you hear the answer
     if (usePlayer.getState().paused) await togglePlay()
@@ -222,8 +168,6 @@ function Game(): React.JSX.Element {
     if (n + 1 >= rounds.length) {
       run.current++
       if (!usePlayer.getState().paused) void togglePlay()
-      const total = scores.reduce((a, b) => a + b, 0)
-      if (total > best) localStorage.setItem(BEST_KEY, String(total))
       setPhase('done')
       return
     }
@@ -253,7 +197,7 @@ function Game(): React.JSX.Element {
             ))}
           </span>
         )}
-        <span className="ftl__score">{total.toLocaleString()} pts</span>
+        {phase !== 'done' && <span className="ftl__score">{total.toLocaleString()} pts</span>}
         <button className="icon-btn ftl__close" aria-label="Close the game" onClick={close}>
           <CloseIcon size={18} />
         </button>
@@ -384,25 +328,34 @@ function Game(): React.JSX.Element {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
             >
-              <small>Your score</small>
-              <b className="ftl__total">{total.toLocaleString()}</b>
+              <small>Today’s score</small>
+              <b className="ftl__total">{(stats.today?.score ?? total).toLocaleString()}</b>
               <p className="ftl__hint">
-                {Math.round((total / Math.max(1, max)) * 100)}% of the words.{' '}
-                {total > best ? 'A new best.' : best ? `Your best is ${best.toLocaleString()}.` : ''}
+                {Math.round(((stats.today?.score ?? total) / Math.max(1, stats.today?.max ?? max)) * 100)}% of the words.{' '}
+                {stats.best > 0 && (stats.today?.score ?? 0) >= stats.best && stats.played > 1 ? 'Your best yet.' : ''}
               </p>
+              <div className="ftl__streak">
+                <b>{stats.streak}</b>
+                <span>
+                  {stats.streak === 1 ? 'day in a row' : 'days in a row'}
+                  <small>Next game in {untilTomorrow()}</small>
+                </span>
+              </div>
               <div className="ftl__actions">
-                <button className="btn btn--accent" onClick={() => void start()}>
-                  Play again
-                </button>
                 <button
-                  className="btn"
+                  className="btn btn--accent"
                   onClick={() => {
                     void navigator.clipboard
-                      .writeText(`I got ${total} points in Finish the Line on Pulse Music. Beat that.`)
+                      .writeText(
+                        `Finish the Line on Pulse Music: ${(stats.today?.score ?? total).toLocaleString()} points today, ${stats.streak} ${stats.streak === 1 ? 'day' : 'days'} in a row.`
+                      )
                       .then(() => toast('Copied, send it to someone'))
                   }}
                 >
                   Challenge a friend
+                </button>
+                <button className="btn" onClick={close}>
+                  Close
                 </button>
               </div>
             </motion.div>

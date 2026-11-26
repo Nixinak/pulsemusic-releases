@@ -181,14 +181,20 @@ export function NowPlaying(): React.JSX.Element {
     if (!track && open) setOpen(false)
   }, [track, open, setOpen])
 
-  // in the Words look everything but the words fades away while the mouse rests
-  const idle = useIdle(open && theme === 'messages' && !paused)
+  // in the Words look everything but the words fades away while the mouse rests; in full
+  // screen, in any look, everything but the cover and the lyrics does (the window buttons and
+  // the mouse too)
+  const idle = useIdle(open && !paused && (theme === 'messages' || isFull))
+  useEffect(() => {
+    document.documentElement.classList.toggle('np-idle', idle)
+    return () => document.documentElement.classList.remove('np-idle')
+  }, [idle])
 
   return (
     <AnimatePresence>
       {open && track && (
         <motion.div
-          className={`np np--${theme} ${side !== 'none' ? 'np--panel' : ''} ${idle ? 'np--idle' : ''}`}
+          className={`np np--${theme} ${side !== 'none' ? 'np--panel' : ''} ${idle ? 'np--idle' : ''} ${isFull ? 'np--full' : ''}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.28 } }}

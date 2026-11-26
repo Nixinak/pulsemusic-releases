@@ -234,7 +234,7 @@ export function PartyView(): React.JSX.Element {
   const upNext = usePlayer((s) => s.upNext)
   const track = usePlayer((s) => s.track)
   const hasDevice = usePlayer((s) => !!s.activeDevice || !!s.localDeviceId)
-  const recent = useQuery('home:recent', sp.getRecentlyPlayed)
+  const recent = useQuery('home:recent', sp.getRecentlyPlayedNow)
   const toast = useApp((s) => s.toast)
   const [busy, setBusy] = useState(false)
   usePagePalette(track?.artUrl ?? null)

@@ -58,6 +58,11 @@ function block(b) {
     case 'top-tracks':
     case 'stats':
       return { id, type: b.type }
+    case 'game': {
+      // the daily lyrics game's numbers
+      const n = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0)
+      return { id, type: 'game', played: n(b.played, 100000), streak: n(b.streak, 100000), bestStreak: n(b.bestStreak, 100000), best: n(b.best, 100000), avg: n(b.avg, 100), at: str(b.at, 10) }
+    }
     case 'playlist':
       return spId(b.playlistId) ? { id, type: 'playlist', playlistId: spId(b.playlistId) } : null
     case 'favorites': {

@@ -8843,72 +8843,6 @@ button.usoc__avatar.is-editing {
   letter-spacing: -0.05em;
 }
 
-/* the game on Home */
-.gamebanner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  width: 100%;
-  margin: 8px 0 34px;
-  padding: 26px 30px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 26px;
-  background: radial-gradient(70% 140% at 0% 50%, color-mix(in srgb, #43e08a 22%, transparent), transparent 60%), #0b0b0d;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  color: #fff;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: box-shadow 0.25s ease;
-}
-.gamebanner:hover {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-}
-.gamebanner__lines {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 2px;
-  width: 260px;
-  font-size: 22px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  color: rgba(255, 255, 255, 0.3);
-}
-.gamebanner__lines .is-blank {
-  color: #43e08a;
-  letter-spacing: 0.08em;
-}
-.gamebanner__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.gamebanner__text b {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-.gamebanner__text small {
-  color: rgba(255, 255, 255, 0.65);
-  font-size: 15px;
-}
-.gamebanner__go {
-  flex: none;
-  height: 46px;
-  padding: 0 22px;
-  pointer-events: none;
-}
-@container (max-width: 760px) {
-  .gamebanner__lines {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .ftl__spinner {
     animation-duration: 3s;
@@ -8959,4 +8893,233 @@ button.usoc__avatar.is-editing {
 }
 .speedbanner .link {
   flex: none;
+}
+
+/* someone else's playlist: the heart that saves it to your library */
+.plsave.is-on {
+  color: var(--accent);
+}
+
+/* ---------- Finish the Line, daily: Home card, result streak, profile block ---------- */
+.daily {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  margin: 8px 0 34px;
+  padding: 22px 26px 22px 22px;
+  border: 0;
+  border-radius: 26px;
+  background:
+    radial-gradient(60% 140% at 0% 50%, color-mix(in srgb, #43e08a 24%, transparent), transparent 62%), color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.25s ease;
+}
+.daily:hover {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.daily.is-done {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.daily__streak {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 24px;
+  background: #43e08a;
+  color: #08140d;
+}
+.daily.is-done .daily__streak {
+  background: color-mix(in srgb, #43e08a 22%, transparent);
+  color: #43e08a;
+}
+.daily__streak b {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.daily__streak small {
+  font-size: 13px;
+  font-weight: 700;
+}
+.daily__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.daily__text small {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 650;
+}
+.daily__text b {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.daily__text span {
+  max-width: 60ch;
+  color: var(--text-2);
+  font-size: 15px;
+}
+.daily__go {
+  flex: none;
+  height: 46px;
+  padding: 0 22px;
+  pointer-events: none;
+}
+.ftl__streak {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 4px;
+  padding: 12px 22px 12px 14px;
+  border-radius: 20px;
+  background: rgba(67, 224, 138, 0.14);
+  text-align: left;
+}
+.ftl__streak b {
+  display: grid;
+  place-items: center;
+  min-width: 58px;
+  height: 58px;
+  padding: 0 10px;
+  border-radius: 16px;
+  background: #43e08a;
+  color: #08140d;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 900;
+}
+.ftl__streak span {
+  display: flex;
+  flex-direction: column;
+  font-size: 18px;
+  font-weight: 700;
+}
+.ftl__streak small {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  font-weight: 500;
+}
+.gblock {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 24px;
+  border-radius: 24px;
+  background:
+    radial-gradient(70% 120% at 100% 0%, color-mix(in srgb, #43e08a 16%, transparent), transparent 60%), color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.gblock__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gblock__head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.gblock__mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #43e08a;
+  color: #08140d;
+}
+.gblock__play {
+  margin-left: auto;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+.gblock__streak {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.gblock__streak b {
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  color: #43e08a;
+  font-variant-numeric: tabular-nums;
+}
+.gblock__streak span {
+  color: var(--text-2);
+  font-size: 16px;
+  font-weight: 650;
+}
+.gblock__nums {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.gblock__nums div {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.gblock__nums dt {
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.gblock__nums dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 640px) {
+  .gblock__nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ftl__close {
+  margin-left: auto;
+}
+.ftl__score + .ftl__close {
+  margin-left: 0;
+}
+
+/* ---------- Now Playing in full screen: at rest, only the cover and the lyrics ---------- */
+.np--full .np__top,
+.np--full .np__info,
+.np--full .npm {
+  transition: opacity 0.6s ease;
+}
+.winctl {
+  transition: opacity 0.6s ease;
+}
+html.np-idle .winctl {
+  opacity: 0;
+  pointer-events: none;
+}
+html.np-idle,
+html.np-idle * {
+  cursor: none !important;
 }

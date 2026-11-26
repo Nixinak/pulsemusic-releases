@@ -523,7 +523,10 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   const hit = recent.get(key)
   if (hit && Date.now() - hit.at < (isPlayerPoll(path) ? 1500 : isStatic(path) ? STATIC_MS : RECENT_MS)) return structuredClone(hit.value) as T
   // everyone gets their own copy, so a caller changing its answer can't change the cache
-  const running = inflight.get(key)
+  // A page on screen never joins background work for the same thing: that one may be waiting
+  // minutes for room (Home's cover ring sat behind the history's wait for up to ten minutes).
+  const flight = (background ? 'bg|' : '') + key
+  const running = inflight.get(flight) ?? (background ? inflight.get(key) : undefined)
   if (running) return running.then((v) => structuredClone(v)) as Promise<T>
   const p = (async () => {
     const web = await viaWeb<T>(path, opts, background && !isPlayerPoll(path), false)
@@ -531,13 +534,16 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
     if (web) value = web.value
     else {
       await takeTurn(background, false, !!opts.patient, isPlayerPoll(path))
+      // a page fetched the same thing while this waited: use that instead of asking again
+      const fresh = background ? recent.get(key) : undefined
+      if (fresh && Date.now() - fresh.at < RECENT_MS) return fresh.value as T
       value = await rawApi<T>(path, opts)
     }
     recent.set(key, { at: Date.now(), value })
     if (recent.size > 500) recent.delete(recent.keys().next().value as string)
     return value
-  })().finally(() => inflight.delete(key))
-  inflight.set(key, p)
+  })().finally(() => inflight.delete(flight))
+  inflight.set(flight, p)
   return p.then((v) => structuredClone(v))
 }
 
@@ -674,8 +680,14 @@ export async function getFollowedArtists(): Promise<SArtist[]> {
   return out
 }
 
+/** Recently played, for the history in the background (waits for room, even minutes). */
 export const getRecentlyPlayed = (): Promise<CursorPaging<{ track: STrack; played_at: string }>> =>
   api('/me/player/recently-played', { query: { limit: 50 }, background: true, patient: true })
+
+/** Recently played for a page on screen (Home's cover ring): goes at once, like the rest of the
+ *  page. (Sent as background work, the ring waited out the calm start: up to ten minutes.) */
+export const getRecentlyPlayedNow = (): Promise<CursorPaging<{ track: STrack; played_at: string }>> =>
+  api('/me/player/recently-played', { query: { limit: 50 } })
 
 export type TimeRange = 'short_term' | 'medium_term' | 'long_term'
 

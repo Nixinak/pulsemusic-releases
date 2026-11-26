@@ -1,0 +1,175 @@
+/* ============================================================================================
+   The Matte look (Settings → Appearance → Look; the default since 1.8.2).
+   The layout is the same as the Glass look; only the materials and type change:
+   - Surfaces are solid, matte panels with a hairline edge instead of refracting glass with a
+     specular rim (also much lighter for the computer to draw).
+   - Titles are set like a gig poster: Bricolage Grotesque narrowed (width 78), heavy, tight.
+   - The cover's colour lights the page from the top like a stage light, instead of four
+     drifting blobs washing over everything; a fine grain sits over the background.
+   - Corners are tighter (panels 16 px, covers 8 px), pills stay pills.
+   Everything here is scoped to :root[data-look='matte'], so the Glass look is untouched.
+   ============================================================================================ */
+
+:root[data-look='matte'] {
+  --bg: #111113;
+  --bg-deep: #0b0b0c;
+  --text: #f3f2ef;
+  --text-2: rgba(243, 242, 239, 0.62);
+  --text-3: rgba(243, 242, 239, 0.4);
+  --hair: rgba(255, 255, 255, 0.08);
+  --hover: rgba(255, 255, 255, 0.06);
+  --press: rgba(255, 255, 255, 0.11);
+  --glass-tint: rgba(26, 26, 29, 0.9);
+  --glass-tint-thick: rgba(22, 22, 25, 0.96);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px rgba(0, 0, 0, 0.32);
+  --amb-opacity: 0.3;
+  --panel-edge: rgba(255, 255, 255, 0.075);
+  --poster: 'Bricolage Grotesque Variable', 'Figtree Variable', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-look='matte'] {
+    --bg: #efeeea;
+    --bg-deep: #e6e5e0;
+    --text: #141413;
+    --text-2: rgba(20, 20, 19, 0.64);
+    --text-3: rgba(20, 20, 19, 0.42);
+    --hair: rgba(20, 20, 19, 0.1);
+    --hover: rgba(20, 20, 19, 0.05);
+    --press: rgba(20, 20, 19, 0.09);
+    --glass-tint: rgba(250, 249, 246, 0.92);
+    --glass-tint-thick: rgba(252, 251, 248, 0.97);
+    --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 14px 34px rgba(40, 38, 30, 0.12);
+    --amb-opacity: 0.2;
+    --panel-edge: rgba(20, 20, 19, 0.09);
+  }
+}
+
+/* ---------- panels: solid, with a hairline edge instead of the glass rim ---------- */
+:root[data-look='matte'] .glass {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow:
+    inset 0 0 0 1px var(--panel-edge),
+    var(--glass-shadow);
+}
+:root[data-look='matte'] .glass--clear {
+  background: color-mix(in srgb, var(--glass-tint) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+:root[data-look='matte'] .glass__rim {
+  display: none;
+}
+
+/* ---------- the background: one stage light from the cover, and grain ---------- */
+:root[data-look='matte'] .ambient__blob {
+  animation: none !important;
+}
+:root[data-look='matte'] .ambient__blob:nth-child(1) {
+  top: -38vmax;
+  left: 8vmax;
+  width: 80vmax;
+  height: 70vmax;
+  opacity: calc(var(--amb-opacity) * 1.15);
+}
+:root[data-look='matte'] .ambient__blob:nth-child(2) {
+  top: -34vmax;
+  right: -26vmax;
+  opacity: calc(var(--amb-opacity) * 0.6);
+}
+:root[data-look='matte'] .ambient__blob:nth-child(3),
+:root[data-look='matte'] .ambient__blob:nth-child(4) {
+  opacity: calc(var(--amb-opacity) * 0.2);
+}
+/* the light falls off towards the bottom, so lists further down sit on a calm ground */
+:root[data-look='matte'] .ambient::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg) 55%, transparent) 55%, var(--bg) 100%);
+  pointer-events: none;
+}
+:root[data-look='matte'] .ambient::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* ---------- poster titles ---------- */
+:root[data-look='matte'] .home__hello,
+:root[data-look='matte'] .phead__title,
+:root[data-look='matte'] .usoc__name,
+:root[data-look='matte'] .usoc__name-input,
+:root[data-look='matte'] .page__title,
+:root[data-look='matte'] .artist__name,
+:root[data-look='matte'] h1 {
+  font-family: var(--poster);
+  font-stretch: 80%;
+  font-variation-settings: 'opsz' 96;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+:root[data-look='matte'] .shelf__head h2,
+:root[data-look='matte'] .search__songs h2,
+:root[data-look='matte'] .topresult h2,
+:root[data-look='matte'] .sgroup h2,
+:root[data-look='matte'] h2 {
+  font-family: var(--poster);
+  font-stretch: 82%;
+  font-variation-settings: 'opsz' 48;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+/* ---------- controls: firmer shapes ---------- */
+:root[data-look='matte'] .btn {
+  border-radius: 12px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+:root[data-look='matte'] .btn--accent {
+  box-shadow: none;
+}
+:root[data-look='matte'] .icon-btn {
+  border-radius: 12px;
+}
+
+/* the sidebar's current page: a solid chip, its icon in the cover's colour */
+:root[data-look='matte'] .navitem {
+  border-radius: 10px;
+}
+:root[data-look='matte'] .navitem.is-active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--press));
+}
+
+/* covers: printed squares, not soft tiles */
+:root[data-look='matte'] .card__art {
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+:root[data-look='matte'] .card--round .card__art {
+  border-radius: 50%;
+}
+:root[data-look='matte'] .card__play {
+  background: var(--accent);
+  color: var(--on-accent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+:root[data-look='matte'] .card__title {
+  font-weight: 700;
+}
+:root[data-look='matte'] .phead__art,
+:root[data-look='matte'] .qtile,
+:root[data-look='matte'] .qtile img {
+  border-radius: 8px;
+}
+
+/* the player bar: a solid slab */
+:root[data-look='matte'] .playerbar {
+  background: var(--glass-tint-thick);
+}
