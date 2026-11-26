@@ -326,18 +326,18 @@ function planEnd(n: NowPlaying | null): void {
   )
 }
 
-/** Plays what they play, together: what either of you starts, skips or pauses plays for both,
- *  until you press Stop. */
+/** Plays what they play, together: a skip or a pause by either of you counts for both, until
+ *  you press Stop or start something yourself (then it plays just for you). */
 export function listenWith(id: string, name: string): void {
   stopListeningWith(true)
   useListenWith.setState({ with: { id, name }, now: null })
   toast(`Listening with ${name}`)
   void syncWith()
   lwTimer = window.setInterval(() => void syncWith(), 6000)
-  // you picked something yourself: it plays for them too, and you keep listening together
-  lwUnsub = onUserPlay((what) => {
+  // you picked something yourself: listening together ends and what you picked plays for you
+  lwUnsub = onUserPlay(() => {
     if (lwOwnPlay) return
-    steerHost({ action: 'play', uris: what.uris, contextUri: what.contextUri, offsetUri: what.offsetUri })
+    stopListeningWith()
   })
   // pause, skip and jump go to them as well (a party you joined keeps its own buttons)
   if (!steered()) {

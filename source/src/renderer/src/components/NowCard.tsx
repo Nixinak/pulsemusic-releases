@@ -226,7 +226,9 @@ export function TogetherCorner(): React.JSX.Element | null {
                 {w && (
                   <section>
                     <h3>You’re listening with</h3>
-                    <p className="together__note">What either of you plays, skips or pauses changes for both of you.</p>
+                    <p className="together__note">
+                      Skips and pauses count for both of you. Play something yourself and it plays just for you, listening together ends.
+                    </p>
                     <div className="together__row">
                       <button className="together__who" onClick={() => navigate({ name: 'user', id: w.id })}>
                         <Cover src={withThumb} round size={40} />
