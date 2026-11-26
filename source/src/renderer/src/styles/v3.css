@@ -9142,3 +9142,8 @@ html.np-idle * {
   -webkit-mask-image: none;
   mask-image: none;
 }
+/* in full screen the song, its progress and the buttons stay (only the Words look hides them) */
+.np--full.np--idle:not(.np--messages) .np__info {
+  opacity: 1 !important;
+  pointer-events: auto;
+}
