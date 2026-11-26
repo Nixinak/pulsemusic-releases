@@ -1,7 +1,7 @@
 // Pulse DJ: a stage. The song that's on fills the background, the aura in the middle moves with
 // the music (it swells on every kick) and with the DJ's voice,
-// the DJ's words sit under it like captions, and the request bar is right there. Below: moods
-// to start a show with, and the show's rundown.
+// the DJ's words sit under it like captions, and the request bar is right there. Below: the
+// show's rundown.
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useApp } from '@/lib/store'
@@ -11,7 +11,6 @@ import { readBeat, useBeat } from '@/lib/beat'
 import { formatTime } from '@/lib/format'
 import { ArtistLinks, Cover, EqBars, useLivePosition } from '@/components/common'
 import { NextIcon, SparkleIcon } from '@/components/Icons'
-import { MOODS, MoodTile } from './HomeExtras'
 import { SpokenLine } from '@/components/DjVoice'
 import { AiSetup } from '@/components/AiSetup'
 
@@ -222,15 +221,6 @@ export function DjView(): React.JSX.Element {
               {needsSetup && <AiSetup onReady={recheck} />}
             </div>
           )}
-        </div>
-      </section>
-
-      <section className="djs__section">
-        <h2 className="djs__h">Start a show</h2>
-        <div className="djs__moods">
-          {MOODS.map((m) => (
-            <MoodTile key={m.ask} m={m} disabled={busy || !!problem} />
-          ))}
         </div>
       </section>
 

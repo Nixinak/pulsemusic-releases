@@ -8488,14 +8488,16 @@ button.usoc__avatar.is-editing {
 /* ---------- Search field: the shortcut, while it's closed ---------- */
 .search-pill__key {
   flex: none;
-  margin-left: auto;
-  padding: 3px 7px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--text) 8%, transparent);
+  margin: 0 4px 0 auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
   color: var(--text-3);
   font-family: inherit;
   font-size: 11px;
   font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 .search-pill:focus-within .search-pill__key {
