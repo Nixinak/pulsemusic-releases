@@ -10,6 +10,9 @@ export interface Settings {
   /** Adds a "Get Pulse Music" button (GitHub) to the Discord status. */
   discordGetButton: boolean
   launchAtStartup: boolean
+  /** Started by Windows at sign-in: stay in the tray instead of opening the window (off by
+   *  default since 1.8.2: the window opens). */
+  startInTray?: boolean
   /** Look for new versions on its own (at start, every hour, when you come back) and download them. */
   autoUpdate: boolean
   /** Closing the window keeps Pulse running in the tray (so plays keep being counted). */

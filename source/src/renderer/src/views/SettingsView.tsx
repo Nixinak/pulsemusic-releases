@@ -506,12 +506,14 @@ export function SettingsView({ onSignOut }: { onSignOut: () => void }): React.JS
       <>
         <section className="sgroup">
           <h2>Startup</h2>
-          <Row
-            title="Open at startup"
-            hint="Starts quietly in the tray when you sign in to Windows, so your plays are counted from the start. Works in the installed app."
-          >
+          <Row title="Open at startup" hint="Opens Pulse when you sign in to Windows, so your plays are counted from the start. Works in the installed app.">
             <Toggle label="Open at startup" on={settings.launchAtStartup} onChange={(launchAtStartup) => void update({ launchAtStartup })} />
           </Row>
+          {settings.launchAtStartup && (
+            <Row title="Start in the tray" hint="At sign-in Pulse stays in the tray instead of opening its window.">
+              <Toggle label="Start in the tray" on={!!settings.startInTray} onChange={(startInTray) => void update({ startInTray })} />
+            </Row>
+          )}
           <Row
             title="Keep running in the tray"
             hint="Closing the window leaves Pulse in the tray, still counting what you play on your phone and other devices. Quit from the tray icon."

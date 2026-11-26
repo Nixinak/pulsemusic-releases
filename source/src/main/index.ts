@@ -338,12 +338,12 @@ function applySettings(s: Settings, prev?: Settings): void {
   nativeTheme.themeSource = s.theme
   if (!prev || prev.discordRpc !== s.discordRpc) setDiscordEnabled(s.discordRpc)
   setDiscordGetButton(s.discordGetButton ?? true)
-  if (!prev || prev.launchAtStartup !== s.launchAtStartup) {
-    // started by Windows it opens quietly in the tray
+  if (!prev || prev.launchAtStartup !== s.launchAtStartup || prev.startInTray !== s.startInTray) {
+    // started by Windows the window opens, or (when chosen) Pulse stays quietly in the tray
     if (app.isPackaged)
       app.setLoginItemSettings({
         openAtLogin: s.launchAtStartup,
-        args: ['--hidden']
+        args: s.startInTray ? ['--hidden'] : []
       })
   }
   if (prev && prev.autoUpdate !== s.autoUpdate) setAutoUpdates(s.autoUpdate !== false)
