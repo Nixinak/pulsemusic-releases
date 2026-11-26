@@ -7954,15 +7954,15 @@
   height: 42px;
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
+/* the bio, then the links under it, both from the left edge (links beside the bio drifted to
+   the far right, away from everything else) */
 .usoc__about {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 28px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
 }
 .usoc__bio {
-  flex: 1;
-  min-width: 280px;
   max-width: 70ch;
   margin: 0;
   color: color-mix(in srgb, var(--text) 84%, transparent);
