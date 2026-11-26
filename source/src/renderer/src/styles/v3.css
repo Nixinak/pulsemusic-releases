@@ -9123,3 +9123,22 @@ html.np-idle,
 html.np-idle * {
   cursor: none !important;
 }
+
+/* the profile cover fades out on every side: into the page below, and at the top and the
+   sides into the window's edge, instead of stopping hard at the frame (on the frame itself,
+   not the drifting picture, so the drift can't push a hard edge back into view) */
+.profile--social .profile__banner {
+  -webkit-mask-image:
+    linear-gradient(180deg, transparent 0, #000 64px, #000 42%, transparent 100%),
+    linear-gradient(90deg, transparent 0, #000 90px, #000 calc(100% - 90px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(180deg, transparent 0, #000 64px, #000 42%, transparent 100%),
+    linear-gradient(90deg, transparent 0, #000 90px, #000 calc(100% - 90px), transparent 100%);
+  mask-composite: intersect;
+}
+.profile--social .profile__banner > img,
+.profile--social .profile__banner-fallback {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
