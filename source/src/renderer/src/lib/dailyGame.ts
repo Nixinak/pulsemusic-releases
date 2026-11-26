@@ -1,12 +1,34 @@
-// Finish the Line as a daily game: one game a day from your own most played songs, a streak of
-// days in a row, and totals for your profile.
-// Today's lines are picked once (the same all day, even after a restart) and prepared ahead,
+// The daily games: one game a day from your own most played songs, a streak of days in a row,
+// and totals for your profile. Which game it is changes from day to day (never the same one two
+// days running): Finish the Line, Name the Intro or Pixel Cover.
+// Today's songs are picked once (the same all day, even after a restart) and prepared ahead,
 // while Home shows, so the game starts at once. Lyrics come from where the lyrics view gets
 // them (no Web API cost); the song list costs two requests a day at most.
 import { create } from 'zustand'
 import * as sp from './spotify'
 import { getLyrics, type SyncedLine } from './lyrics'
 import { useProfile } from './profile'
+import { ensureLikedIndex, useLikedIndex } from './likedIndex'
+
+export type GameId = 'line' | 'intro' | 'cover'
+
+export const GAMES: Record<GameId, { name: string; blurb: string; short: string }> = {
+  line: {
+    name: 'Finish the Line',
+    blurb: 'Five lines from your own songs, stopped mid-line. Type what comes next.',
+    short: 'five lines, stopped mid-line'
+  },
+  intro: {
+    name: 'Name the Intro',
+    blurb: 'Three of your songs from the very first second. Every skip or miss plays a little more.',
+    short: 'three songs from the first second'
+  },
+  cover: {
+    name: 'Pixel Cover',
+    blurb: 'Three album covers from your music, starting as a few big pixels. Name the album before it clears.',
+    short: 'three covers, a few pixels at a time'
+  }
+}
 
 export const ROUNDS = 5
 
@@ -24,10 +46,14 @@ export interface Round {
 
 /** One day's game: points and the most there were. */
 export interface DayResult {
+  /** which game it was (days from before there were several are Finish the Line) */
+  game?: GameId
   score: number
   max: number
   /** rounds answered (a game left halfway still counts as played) */
   rounds: number
+  /** Name the Intro and Pixel Cover: each round's tries, s = skipped, x = wrong, h = right */
+  marks?: string[]
 }
 
 export interface GameStats {
@@ -58,7 +84,47 @@ function readDays(): Record<string, DayResult> {
   }
 }
 
-export const useDailyGame = create<{ days: Record<string, DayResult>; preparing: boolean }>(() => ({ days: readDays(), preparing: false }))
+export const useDailyGame = create<{ days: Record<string, DayResult>; preparing: boolean; open: boolean }>(() => ({
+  days: readDays(),
+  preparing: false,
+  open: false
+}))
+export const openDailyGame = (): void => useDailyGame.setState({ open: true })
+export const closeDailyGame = (): void => useDailyGame.setState({ open: false })
+
+const dayNumber = (key: string): number => {
+  const [y, m, d] = key.split('-').map(Number)
+  return Math.round(Date.UTC(y, m - 1, d) / 86400_000)
+}
+const ORDER: GameId[] = ['line', 'intro', 'cover']
+/** Every three days each game comes once, in a shuffled order. */
+function blockOrder(block: number): GameId[] {
+  const rnd = seeded(`pulse-games-${block}`)
+  const list = ORDER.slice()
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1))
+    ;[list[i], list[j]] = [list[j], list[i]]
+  }
+  return list
+}
+/** The game of a day: random, the same for that day everywhere, never two days in a row. */
+export function gameFor(key = dayKey()): GameId {
+  const n = dayNumber(key)
+  const b = Math.floor(n / 3)
+  let order = blockOrder(b)
+  // the last of the block before stays last (only the first two ever swap), so this is safe
+  if (order[0] === blockOrder(b - 1)[2]) order = [order[1], order[0], order[2]]
+  return order[n - b * 3]
+}
+/** Today's game: the one already played today, or the day's pick. */
+export function todayGame(): GameId {
+  const t = useDailyGame.getState().days[dayKey()]
+  return t ? (t.game ?? 'line') : gameFor()
+}
+export const tomorrowGame = (): GameId => {
+  const d = new Date()
+  return gameFor(dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)))
+}
 
 /** The best score from before the game was daily (1.8.1), so it isn't lost. */
 function oldBest(): number {
@@ -173,10 +239,121 @@ function pickLine(lines: SyncedLine[], rnd: () => number): number | null {
   return ok.length ? ok[Math.floor(rnd() * ok.length)] : null
 }
 
+/* ---------- today's songs ---------- */
+
+/** A song as the games need it (small, so a day's list fits on disk). */
+export interface PoolTrack {
+  id: string
+  uri: string
+  name: string
+  artists: string[]
+  album: { id: string; uri: string; name: string }
+  image: string | null
+  durationMs: number
+}
+
+const POOL_KEY = 'pulse-daily-pool'
+const slimTrack = (t: import('./types').STrack): PoolTrack => ({
+  id: t.id,
+  uri: t.uri,
+  name: t.name,
+  artists: t.artists.map((a) => a.name),
+  album: { id: t.album?.id ?? '', uri: t.album?.uri ?? '', name: t.album?.name ?? '' },
+  image: sp.pickImage(t.album?.images, 640),
+  durationMs: t.duration_ms
+})
+
+let pooling: Promise<PoolTrack[]> | null = null
+/** Your most played songs (last weeks first, then months), read once a day. */
+export function todayPool(): Promise<PoolTrack[]> {
+  const today = dayKey()
+  try {
+    const saved = JSON.parse(localStorage.getItem(POOL_KEY) ?? 'null') as { day: string; tracks: PoolTrack[] } | null
+    if (saved?.day === today && saved.tracks.length >= 8) return Promise.resolve(saved.tracks)
+  } catch {
+    /* read again below */
+  }
+  pooling ??= (async () => {
+    const [short, mid] = await Promise.all([sp.getTopTracks('short_term', 20).catch(() => null), sp.getTopTracks('medium_term', 50).catch(() => null)])
+    const tracks = [...(short?.items ?? []), ...(mid?.items ?? [])]
+      .filter((t, i, l) => t?.id && !t.is_local && l.findIndex((x) => x.id === t.id) === i)
+      .map(slimTrack)
+    if (tracks.length >= 8)
+      try {
+        localStorage.setItem(POOL_KEY, JSON.stringify({ day: today, tracks }))
+      } catch {
+        /* storage unavailable */
+      }
+    return tracks
+  })().finally(() => {
+    pooling = null
+  })
+  return pooling
+}
+
+function shuffled<T>(list: T[], rnd: () => number): T[] {
+  const out = list.slice()
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/** A title without its version: "Song - Remastered 2011" and "Song (feat. X)" are "song". */
+export const baseTitle = (name: string): string => plain(name.replace(/\s+[-–—]\s+.*$/, '').replace(/\s*[([].*$/, ''))
+
+export const INTRO_ROUNDS = 3
+export const COVER_ROUNDS = 3
+
+/** Name the Intro: three of your songs, the same all day. */
+export async function introRounds(): Promise<PoolTrack[]> {
+  const pool = await todayPool()
+  const rnd = seeded(`${dayKey()}-intro`)
+  const out: PoolTrack[] = []
+  for (const t of shuffled(pool, rnd)) {
+    if (out.length >= INTRO_ROUNDS) break
+    // long enough for the 16 seconds, and not a second version of a song already in
+    if (t.durationMs < 45_000 || out.some((o) => baseTitle(o.name) === baseTitle(t.name))) continue
+    out.push(t)
+  }
+  return out
+}
+
+/** Pixel Cover: three different albums of yours with a cover, the same all day. */
+export async function coverRounds(): Promise<PoolTrack[]> {
+  const pool = await todayPool()
+  const rnd = seeded(`${dayKey()}-cover`)
+  const out: PoolTrack[] = []
+  for (const t of shuffled(pool, rnd)) {
+    if (out.length >= COVER_ROUNDS) break
+    if (!t.image || !t.album.id || out.some((o) => o.album.id === t.album.id || plain(o.album.name) === plain(t.album.name))) continue
+    out.push(t)
+  }
+  return out
+}
+
+/** Reads your liked songs in (cheaply, see likedIndex), so guesses can be any of them. */
+export const ensureGuessIndex = (): void => void ensureLikedIndex().catch(() => null)
+
+/** Everything a guess can be picked from: today's songs and your liked songs. The answer is
+ *  always in there, among many others, so the list doesn't give it away. */
+export function guessPool(today: PoolTrack[]): PoolTrack[] {
+  const liked = useLikedIndex.getState().index?.items ?? []
+  const seen = new Set<string>()
+  const out: PoolTrack[] = []
+  for (const t of [...today, ...liked.filter((x) => x?.id && x.type === 'track').map(slimTrack)]) {
+    if (seen.has(t.id)) continue
+    seen.add(t.id)
+    out.push(t)
+  }
+  return out
+}
+
 let preparing: Promise<Round[]> | null = null
 
-/** Today's rounds: from disk when already picked, otherwise picked now (lyrics read six songs
- *  at a time, so it takes a few seconds, not a minute). */
+/** Finish the Line's rounds: from disk when already picked, otherwise picked now (lyrics read
+ *  six songs at a time, so it takes a few seconds, not a minute). */
 export function todayRounds(): Promise<Round[]> {
   const today = dayKey()
   try {
@@ -188,19 +365,12 @@ export function todayRounds(): Promise<Round[]> {
   preparing ??= (async () => {
     useDailyGame.setState({ preparing: true })
     const rnd = seeded(today)
-    const [short, mid] = await Promise.all([sp.getTopTracks('short_term', 20).catch(() => null), sp.getTopTracks('medium_term', 50).catch(() => null)])
-    const pool = [...(short?.items ?? []), ...(mid?.items ?? [])].filter((t, i, l) => t?.id && l.findIndex((x) => x.id === t.id) === i)
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1))
-      ;[pool[i], pool[j]] = [pool[j], pool[i]]
-    }
+    const pool = shuffled(await todayPool(), rnd)
     const out: Round[] = []
     for (let at = 0; at < pool.length && out.length < ROUNDS; at += 6) {
       const batch = pool.slice(at, at + 6)
       const found = await Promise.all(
-        batch.map((t) =>
-          getLyrics({ id: t.id, name: t.name, artists: t.artists.map((a) => a.name), album: t.album?.name ?? '', durationMs: t.duration_ms }).catch(() => null)
-        )
+        batch.map((t) => getLyrics({ id: t.id, name: t.name, artists: t.artists, album: t.album.name, durationMs: t.durationMs }).catch(() => null))
       )
       batch.forEach((t, k) => {
         const lyr = found[k]
@@ -213,8 +383,8 @@ export function todayRounds(): Promise<Round[]> {
         const hidden = words.slice(-n)
         if (n === 1 && plain(hidden[0]).length < 2) return
         out.push({
-          track: { uri: t.uri, name: t.name, artists: t.artists.map((a) => ({ name: a.name })) },
-          image: sp.pickImage(t.album?.images, 640),
+          track: { uri: t.uri, name: t.name, artists: t.artists.map((name) => ({ name })) },
+          image: t.image,
           before: lyr.lines.slice(Math.max(0, i - 2), i).filter((l) => l.text.trim()),
           line,
           endMs: lyr.lines[i + 1].timeMs,
@@ -237,10 +407,20 @@ export function todayRounds(): Promise<Round[]> {
   return preparing
 }
 
-/** Picks today's lines in the background (Home calls it), so Play starts at once. */
+/** Gets today's game ready in the background (Home calls it), so Play starts at once. */
 export function prepareToday(): void {
   if (statsOf(useDailyGame.getState().days).today) return
-  void todayRounds().catch(() => null)
+  const game = gameFor()
+  if (game === 'line') return void todayRounds().catch(() => null)
+  void ensureLikedIndex()
+  useDailyGame.setState({ preparing: true })
+  void (game === 'intro' ? introRounds() : coverRounds())
+    .then((list) => {
+      // the covers load now, so the first pixels show at once
+      if (game === 'cover') for (const t of list) if (t.image) new Image().src = t.image
+    })
+    .catch(() => null)
+    .finally(() => useDailyGame.setState({ preparing: false }))
 }
 
 export { plain as plainWord }

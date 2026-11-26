@@ -1,6 +1,6 @@
 // Playback controller: the local Web Playback SDK device plus remote Spotify Connect devices.
 import { create } from 'zustand'
-import type { PartyControl, PlaybackSnapshot, PlayerCommand } from '@shared/types'
+import { EMPTY_SNAPSHOT, type PartyControl, type PlaybackSnapshot, type PlayerCommand } from '@shared/types'
 import * as sp from './spotify'
 import { DEFAULT_PALETTE, extractPalette, setTrackPalette } from './colors'
 import { useApp, errorText } from './store'
@@ -1620,16 +1620,42 @@ export function handleCommand(c: PlayerCommand): void {
 /* ---------- Publishing to mini player, tray, Discord and Windows ---------- */
 
 let presenceMode: 'dj' | null = null
+let republish: (() => void) | null = null
 
 /** Tells Discord and the tray that the AI DJ is (or no longer is) running the show. */
 export function setPresenceMode(mode: 'dj' | null): void {
   if (mode === presenceMode) return
   presenceMode = mode
-  window.pulse?.playback.publish(snapshot())
+  if (republish) republish()
+  else window.pulse?.playback.publish(snapshot())
 }
+
+let songHidden = false
+/** While a daily game plays a song you have to name, Discord, Windows, the mini player and
+ *  song notifications show "A mystery song" instead of what it is. */
+export function hideSong(on: boolean): void {
+  if (on === songHidden) return
+  songHidden = on
+  if (republish) republish()
+  else window.pulse?.playback.publish(snapshot())
+}
+export const isSongHidden = (): boolean => songHidden
 
 function snapshot(): PlaybackSnapshot {
   const s = get()
+  if (songHidden && s.track)
+    return {
+      ...EMPTY_SNAPSHOT,
+      hasTrack: true,
+      title: 'A mystery song',
+      artists: 'Playing a daily game on Pulse',
+      durationMs: s.track.durationMs,
+      positionMs: s.positionMs,
+      sampledAt: s.sampledAt,
+      paused: s.paused,
+      userId: useApp.getState().me?.id ?? null,
+      userName: useApp.getState().me?.display_name ?? null
+    }
   return {
     hasTrack: !!s.track,
     trackId: s.track?.id ?? null,
@@ -1673,13 +1699,14 @@ export function startPublishing(): () => void {
     const snap = snapshot()
     window.pulse.playback.publish(snap)
     const s = get()
-    if (s.track && s.track.id !== lastMetaId) {
-      lastMetaId = s.track.id
+    const metaId = s.track ? (songHidden ? 'hidden' : s.track.id) : null
+    if (s.track && metaId !== lastMetaId) {
+      lastMetaId = metaId
       ms.metadata = new MediaMetadata({
-        title: s.track.name,
+        title: snap.title,
         artist: snap.artists,
-        album: s.track.album.name,
-        artwork: s.track.artUrl ? [{ src: s.track.artUrl, sizes: '640x640', type: 'image/jpeg' }] : []
+        album: snap.album,
+        artwork: snap.artUrl ? [{ src: snap.artUrl, sizes: '640x640', type: 'image/jpeg' }] : []
       })
     }
     ms.playbackState = s.track ? (s.paused ? 'paused' : 'playing') : 'none'
@@ -1708,7 +1735,9 @@ export function startPublishing(): () => void {
     }
   })
   const offCmd = window.pulse.playback.onCommand(handleCommand)
+  republish = publish
   return () => {
+    republish = null
     unsub()
     offCmd()
   }

@@ -1,20 +1,15 @@
-// Finish the Line, the daily lyrics game. Pulse plays one of your most played songs from a few
+// Finish the Line, one of the daily games. Pulse plays one of your most played songs from a few
 // seconds before a line and stops right as it starts; you type the missing words, then the line
 // plays and the words show up, right or wrong. Five rounds, once a day, with a streak of days.
 // Today's lines are prepared ahead (see lib/dailyGame.ts), so the game starts at once. Each round
 // sends one play request; pausing and resuming go through the player in Pulse itself when it
 // plays here.
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { create } from 'zustand'
 import { livePosition, playUris, togglePlay, usePlayer } from '@/lib/player'
-import { useApp } from '@/lib/store'
-import { plainWord as plain, recordToday, statsOf, todayRounds, useDailyGame, type Round } from '@/lib/dailyGame'
-import { CloseIcon, MicIcon, PlayIcon } from './Icons'
-
-export const useFinishTheLine = create<{ open: boolean }>(() => ({ open: false }))
-export const openFinishTheLine = (): void => useFinishTheLine.setState({ open: true })
+import { closeDailyGame, plainWord as plain, recordToday, statsOf, todayRounds, useDailyGame, type Round } from '@/lib/dailyGame'
+import { DoneView, GameTop, wait } from './GameParts'
+import { PlayIcon } from './Icons'
 
 type Phase = 'finding' | 'listening' | 'guess' | 'reveal' | 'done' | 'error'
 
@@ -41,23 +36,7 @@ function scoreWord(guess: string | undefined, want: string): number {
   return w.length >= 4 && distance(g, w) <= 1 ? 60 : 0
 }
 
-/** How long until the next day's game, like "5 h 12 min". */
-function untilTomorrow(): string {
-  const now = new Date()
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  const mins = Math.max(1, Math.round((next.getTime() - now.getTime()) / 60_000))
-  return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`
-}
-
-const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
-
-export function FinishTheLine(): React.JSX.Element | null {
-  const open = useFinishTheLine((s) => s.open)
-  return createPortal(<AnimatePresence>{open && <Game key="ftl" />}</AnimatePresence>, document.body)
-}
-
-function Game(): React.JSX.Element {
-  const toast = useApp((s) => s.toast)
+export function LineGame(): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>('finding')
   const [rounds, setRounds] = useState<Round[]>([])
   const [n, setN] = useState(0)
@@ -68,9 +47,7 @@ function Game(): React.JSX.Element {
   const alive = useRef(true)
   const run = useRef(0)
   const inputs = useRef<(HTMLInputElement | null)[]>([])
-  const days = useDailyGame((st) => st.days)
-  const stats = statsOf(days)
-  const close = (): void => useFinishTheLine.setState({ open: false })
+  const close = closeDailyGame
 
   useEffect(() => {
     alive.current = true
@@ -101,7 +78,7 @@ function Game(): React.JSX.Element {
     }
     setRounds(list)
     // it counts as today's game from the first line on, even if it's left halfway
-    recordToday({ score: 0, max: list.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: 0 })
+    recordToday({ game: 'line', score: 0, max: list.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: 0 })
     void playRound(list[0])
   }
 
@@ -150,7 +127,7 @@ function Game(): React.JSX.Element {
     const got = r.hidden.reduce((sum, w, i) => sum + scoreWord(guesses[i], w), 0)
     const all = [...scores.slice(0, n), got]
     setScores(all)
-    recordToday({ score: all.reduce((a, b) => a + b, 0), max: rounds.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: n + 1 })
+    recordToday({ game: 'line', score: all.reduce((a, b) => a + b, 0), max: rounds.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: n + 1 })
     setPhase('reveal')
     // the line plays, so you hear the answer
     if (usePlayer.getState().paused) await togglePlay()
@@ -186,22 +163,12 @@ function Game(): React.JSX.Element {
           {r?.image && <motion.img key={r.image} src={r.image} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />}
         </AnimatePresence>
       </div>
-      <header className="ftl__top">
-        <span className="ftl__brand">
-          <MicIcon size={18} /> Finish the Line
-        </span>
-        {rounds.length > 0 && phase !== 'done' && (
-          <span className="ftl__progress" aria-label={`Round ${n + 1} of ${rounds.length}`}>
-            {rounds.map((_, i) => (
-              <i key={i} className={i < n ? (scores[i] ? 'is-hit' : 'is-miss') : i === n ? 'is-now' : ''} />
-            ))}
-          </span>
-        )}
-        {phase !== 'done' && <span className="ftl__score">{total.toLocaleString()} pts</span>}
-        <button className="icon-btn ftl__close" aria-label="Close the game" onClick={close}>
-          <CloseIcon size={18} />
-        </button>
-      </header>
+      <GameTop
+        game="line"
+        rounds={phase === 'done' ? undefined : rounds.map((_, i) => (i < n ? (scores[i] ? 'hit' : 'miss') : i === n ? 'now' : ''))}
+        score={total}
+        showScore={phase !== 'done'}
+      />
 
       <main className="ftl__stage">
         <AnimatePresence mode="wait">
@@ -214,7 +181,7 @@ function Game(): React.JSX.Element {
           {phase === 'error' && (
             <motion.div key="error" className="ftl__center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <p className="ftl__hint">{error}</p>
-              <button className="btn btn--accent" onClick={() => void start()}>
+              <button className="btn btn--accent" onClick={() => void (rounds.length ? playRound(rounds[n]) : start())}>
                 Try again
               </button>
             </motion.div>
@@ -320,46 +287,7 @@ function Game(): React.JSX.Element {
               </div>
             </motion.div>
           )}
-          {phase === 'done' && (
-            <motion.div
-              key="done"
-              className="ftl__center ftl__done"
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <small>Today’s score</small>
-              <b className="ftl__total">{(stats.today?.score ?? total).toLocaleString()}</b>
-              <p className="ftl__hint">
-                {Math.round(((stats.today?.score ?? total) / Math.max(1, stats.today?.max ?? max)) * 100)}% of the words.{' '}
-                {stats.best > 0 && (stats.today?.score ?? 0) >= stats.best && stats.played > 1 ? 'Your best yet.' : ''}
-              </p>
-              <div className="ftl__streak">
-                <b>{stats.streak}</b>
-                <span>
-                  {stats.streak === 1 ? 'day in a row' : 'days in a row'}
-                  <small>Next game in {untilTomorrow()}</small>
-                </span>
-              </div>
-              <div className="ftl__actions">
-                <button
-                  className="btn btn--accent"
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(
-                        `Finish the Line on Pulse Music: ${(stats.today?.score ?? total).toLocaleString()} points today, ${stats.streak} ${stats.streak === 1 ? 'day' : 'days'} in a row.`
-                      )
-                      .then(() => toast('Copied, send it to someone'))
-                  }}
-                >
-                  Challenge a friend
-                </button>
-                <button className="btn" onClick={close}>
-                  Close
-                </button>
-              </div>
-            </motion.div>
-          )}
+          {phase === 'done' && <DoneView fallbackScore={total} fallbackMax={max} />}
         </AnimatePresence>
       </main>
     </motion.div>

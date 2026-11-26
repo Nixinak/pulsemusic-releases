@@ -1,5 +1,4 @@
 // Ctrl+K quick search: songs, artists, albums, your playlists, app pages, settings and actions.
-import { openFinishTheLine } from './FinishTheLine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { FontChoice, Settings } from '@shared/types'
@@ -8,6 +7,7 @@ import * as sp from '@/lib/spotify'
 import { cycleRepeat, nextTrack, playContext, playUris, previousTrack, setSleepTimer, toggleLike, togglePlay, toggleShuffle, usePlayer } from '@/lib/player'
 import type { SearchResults } from '@/lib/types'
 import { startDj } from '@/lib/dj'
+import { openDailyGame } from '@/lib/dailyGame'
 import { Glass } from './Glass'
 import { Cover } from './common'
 import {
@@ -112,11 +112,11 @@ function useStaticItems(close: () => void): Item[] {
       {
         id: 'act:ftl',
         group: 'Actions',
-        label: 'Play Finish the Line',
+        label: 'Play today’s daily game',
         icon: <MicIcon size={18} />,
-        keywords: 'game lyrics quiz guess words',
+        keywords: 'game lyrics quiz guess words finish the line name the intro heardle pixel cover album',
         run: () => {
-          openFinishTheLine()
+          openDailyGame()
           close()
         }
       },

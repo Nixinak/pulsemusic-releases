@@ -5,7 +5,7 @@
 //  - Achievements: a toast when a new one is earned.
 import type { Settings } from '@shared/types'
 import { useApp, type Route } from './store'
-import { usePlayer } from './player'
+import { isSongHidden, usePlayer } from './player'
 import { useHistory } from './history'
 import { checkNewAchievements } from './achievements'
 
@@ -52,7 +52,7 @@ export function startAppExtras(): () => void {
     const first = lastId === null
     lastId = t.id
     if (first || !useApp.getState().settings.songNotifications) return
-    if (document.hasFocus() || s.paused) return
+    if (document.hasFocus() || s.paused || isSongHidden()) return
     try {
       shown?.close()
       shown = new Notification(t.name, {

@@ -1,8 +1,7 @@
-// The Finish the Line block on a profile: the day streak big, then games played, best streak,
-// best score and the share of words got. On your own profile it reads your numbers live and
+// The daily games block on a profile: the day streak big, then games played, best streak,
+// best score and the average score (the share of the points there were). On your own profile it reads your numbers live and
 // offers today's game; on someone else's it shows the numbers copied in after their last game.
-import { useDailyGame, statsOf, dayKey } from '@/lib/dailyGame'
-import { openFinishTheLine } from './FinishTheLine'
+import { useDailyGame, statsOf, dayKey, openDailyGame } from '@/lib/dailyGame'
 import { MicIcon, PlayIcon } from './Icons'
 
 interface Numbers {
@@ -20,9 +19,9 @@ function View({ n, mine, playedToday }: { n: Numbers; mine: boolean; playedToday
         <span className="gblock__mark" aria-hidden="true">
           <MicIcon size={18} />
         </span>
-        <h3>Finish the Line</h3>
+        <h3>Daily games</h3>
         {mine && !playedToday && (
-          <button className="btn btn--accent gblock__play" onClick={openFinishTheLine}>
+          <button className="btn btn--accent gblock__play" onClick={openDailyGame}>
             <PlayIcon size={14} /> Today’s game
           </button>
         )}
@@ -45,7 +44,7 @@ function View({ n, mine, playedToday }: { n: Numbers; mine: boolean; playedToday
           <dd>{n.best.toLocaleString()}</dd>
         </div>
         <div>
-          <dt>Words right</dt>
+          <dt>Avg. score</dt>
           <dd>{n.avg}%</dd>
         </div>
       </dl>

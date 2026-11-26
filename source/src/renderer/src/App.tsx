@@ -1,4 +1,4 @@
-import { FinishTheLine } from '@/components/FinishTheLine'
+import { DailyGame } from '@/components/DailyGame'
 import { ImageCropLayer } from '@/components/ImageCropper'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
@@ -276,7 +276,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }): React.JSX.Element {
       <Modals />
       <CommandPalette />
       <RecapStories />
-      <FinishTheLine />
+      <DailyGame />
       <DjVoiceOverlay />
       <RateLimitNotice />
       <UpdateNotice />

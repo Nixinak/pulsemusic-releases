@@ -129,7 +129,7 @@ export function ProfileView(): React.JSX.Element {
         }
       },
       { label: 'Your month in numbers', onSelect: () => add({ id: newBlockId(), type: 'stats' }) },
-      ...(profile.blocks.some((b) => b.type === 'game') ? [] : [{ label: 'Finish the Line streak', onSelect: () => add({ id: newBlockId(), type: 'game' }) }]),
+      ...(profile.blocks.some((b) => b.type === 'game') ? [] : [{ label: 'Daily games streak', onSelect: () => add({ id: newBlockId(), type: 'game' }) }]),
       {
         label: 'Favourites',
         submenu: [

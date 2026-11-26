@@ -2,8 +2,8 @@
 // loops forever), friends listening right now, the mixes made for you (Daily Mixes, Discover
 // Weekly…), your songs on repeat, new releases from the
 // artists you play, then your artists and playlists.
-import { openFinishTheLine } from '@/components/FinishTheLine'
-import { prepareToday, statsOf, useDailyGame } from '@/lib/dailyGame'
+import { GameIcon } from '@/components/GameParts'
+import { GAMES, openDailyGame, prepareToday, statsOf, todayGame, tomorrowGame, useDailyGame } from '@/lib/dailyGame'
 import { BoltIcon, PlayIcon } from '@/components/Icons'
 import { connectSpotifyFriends, refreshSpotifyFriends, useSpotifyFriends } from '@/lib/spotifyFriends'
 import { Emo } from '@/components/Emoji'
@@ -246,8 +246,8 @@ export function Home(): React.JSX.Element {
   )
 }
 
-/** Finish the Line, the daily lyrics game: today's game with your streak, or today's result
- *  and when the next one opens. Today's lines are picked in the background while this shows. */
+/** Today's daily game (a different one from day to day) with your streak, or today's result
+ *  and which game opens tomorrow. Today's songs are picked in the background while this shows. */
 function GameBanner(): React.JSX.Element {
   const days = useDailyGame((st) => st.days)
   const preparing = useDailyGame((st) => st.preparing)
@@ -258,21 +258,25 @@ function GameBanner(): React.JSX.Element {
     return () => window.clearTimeout(t)
   }, [])
   const done = !!s.today
+  const game = todayGame()
+  const pct = done ? Math.round((s.today!.score / Math.max(1, s.today!.max)) * 100) : 0
   return (
-    <button className={`daily ${done ? 'is-done' : ''}`} onClick={openFinishTheLine}>
+    <button className={`daily ${done ? 'is-done' : ''}`} onClick={openDailyGame}>
       <span className="daily__streak" aria-label={`${s.streak} days in a row`}>
         <b>{s.streak}</b>
         <small>{s.streak === 1 ? 'day' : 'days'}</small>
       </span>
       <span className="daily__text">
-        <small>Daily game</small>
-        <b>Finish the Line</b>
+        <small>
+          <GameIcon game={game} size={14} /> Today’s game
+        </small>
+        <b>{GAMES[game].name}</b>
         <span>
           {done
-            ? `Today: ${s.today!.score.toLocaleString()} points, ${Math.round((s.today!.score / Math.max(1, s.today!.max)) * 100)}% of the words. Next one tomorrow.`
+            ? `Today: ${s.today!.score.toLocaleString()} points${game === 'line' ? `, ${pct}% of the words` : ''}. Tomorrow: ${GAMES[tomorrowGame()].name}.`
             : s.streak
-              ? `Keep your streak: five lines from your own songs, stopped mid-line.`
-              : `Five lines from your own songs, stopped mid-line. Type what comes next. Once a day.`}
+              ? `Keep your streak going: ${GAMES[game].short}, all from your own music.`
+              : `${GAMES[game].blurb} Once a day.`}
         </span>
       </span>
       <span className={`btn ${done ? '' : 'btn--accent'} daily__go`}>
