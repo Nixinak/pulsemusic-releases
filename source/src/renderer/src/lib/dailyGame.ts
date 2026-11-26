@@ -60,6 +60,15 @@ function readDays(): Record<string, DayResult> {
 
 export const useDailyGame = create<{ days: Record<string, DayResult>; preparing: boolean }>(() => ({ days: readDays(), preparing: false }))
 
+/** The best score from before the game was daily (1.8.1), so it isn't lost. */
+function oldBest(): number {
+  try {
+    return Number(localStorage.getItem('pulse-ftl-best') ?? 0) || 0
+  } catch {
+    return 0
+  }
+}
+
 export function statsOf(days: Record<string, DayResult>): GameStats {
   const keys = Object.keys(days).sort()
   const today = dayKey()
@@ -84,7 +93,7 @@ export function statsOf(days: Record<string, DayResult>): GameStats {
     played: keys.length,
     streak,
     bestStreak,
-    best: keys.reduce((n, key) => Math.max(n, days[key].score), 0),
+    best: keys.reduce((n, key) => Math.max(n, days[key].score), oldBest()),
     avg: max ? Math.round((score / max) * 100) : 0,
     today: days[today] ?? null
   }
@@ -102,17 +111,33 @@ export function recordToday(result: DayResult): void {
   syncProfileBlock()
 }
 
-/** Keeps the numbers on your profile's game block current, so visitors see them too. */
-function syncProfileBlock(): void {
-  const { profile, update } = useProfile.getState()
-  if (!profile.blocks.some((b) => b.type === 'game')) return
+/** The numbers a profile block carries (visitors only see these). */
+export function blockNumbers(): { played: number; streak: number; bestStreak: number; best: number; avg: number; at: string } {
   const s = statsOf(useDailyGame.getState().days)
-  update({
-    blocks: profile.blocks.map((b) =>
-      b.type === 'game' ? { ...b, played: s.played, streak: s.streak, bestStreak: s.bestStreak, best: s.best, avg: s.avg, at: dayKey() } : b
-    )
-  })
+  // the day the streak was last kept up, so a visitor can tell a broken streak
+  const last = Object.keys(useDailyGame.getState().days).sort().pop() ?? dayKey()
+  return { played: s.played, streak: s.streak, bestStreak: s.bestStreak, best: s.best, avg: s.avg, at: last }
 }
+
+/** Keeps the numbers on your profile's game block current, so visitors see them too: after
+ *  each game, when Pulse starts, and when the block is added (it used to fill in only after
+ *  the next game, so a block added later showed zeros to everyone else). */
+export function syncProfileBlock(): void {
+  const { profile, update, loaded } = useProfile.getState()
+  if (!loaded || !profile.blocks.some((b) => b.type === 'game')) return
+  const n = blockNumbers()
+  const same = profile.blocks.every(
+    (b) =>
+      b.type !== 'game' ||
+      (b.played === n.played && b.streak === n.streak && b.bestStreak === n.bestStreak && b.best === n.best && b.avg === n.avg && b.at === n.at)
+  )
+  if (same) return
+  update({ blocks: profile.blocks.map((b) => (b.type === 'game' ? { ...b, ...n } : b)) })
+}
+useProfile.subscribe((st, prev) => {
+  if (st.loaded && (!prev.loaded || st.profile.blocks !== prev.profile.blocks)) syncProfileBlock()
+})
+syncProfileBlock()
 
 /* ---------- today's lines ---------- */
 
