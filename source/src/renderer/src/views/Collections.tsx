@@ -18,8 +18,7 @@ import { TrackList } from '@/components/TrackList'
 import { contextMenuFor } from '@/components/menus'
 import { EditIcon, HeartIcon, MoreIcon, PauseIcon, PlayIcon, ShuffleIcon, ToolsIcon, TrashIcon, UserPlusIcon } from '@/components/Icons'
 import { PageHeader } from './PageHeader'
-import { PulseBadge } from '@/components/PulseBadge'
-import { prefetchUser, usePulseUsers } from '@/lib/people'
+import { prefetchUser } from '@/lib/people'
 
 export function PlayActions({
   contextUri,
@@ -339,9 +338,6 @@ export function PlaylistView({ id }: { id: string }): React.JSX.Element {
     [q, id, toast, refresh]
   )
 
-  // the Pulse badge next to the owner's name
-  const ownerId = q.data?.playlist.owner.id
-  const ownerPulse = usePulseUsers(ownerId && ownerId !== me?.id ? [ownerId] : []).size > 0
   if (q.error) return <ErrorState text={q.error} onRetry={q.reload} />
   if (!q.data) return <HeaderSkeleton />
   const base = q.data.playlist
@@ -424,7 +420,6 @@ export function PlaylistView({ id }: { id: string }): React.JSX.Element {
             {playlist.owner.id && playlist.owner.id !== 'spotify' ? (
               <strong className="link" onClick={() => navigate({ name: 'user', id: playlist.owner.id })} onMouseEnter={() => prefetchUser(playlist.owner.id)}>
                 {playlist.owner.display_name ?? playlist.owner.id}
-                {ownerPulse && <PulseBadge small />}
               </strong>
             ) : (
               <strong>{playlist.owner.display_name ?? 'Spotify'}</strong>

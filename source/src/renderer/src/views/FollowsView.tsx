@@ -8,7 +8,6 @@ import { useFriends } from '@/lib/friends'
 import { knownPerson, prefetchUser, rememberPeople } from '@/lib/people'
 import { Cover, ErrorState } from '@/components/common'
 import { Glass } from '@/components/Glass'
-import { PulseBadge } from '@/components/PulseBadge'
 import { FriendButton } from '@/components/FriendButton'
 import { SearchIcon } from '@/components/Icons'
 
@@ -25,10 +24,7 @@ interface Person {
  * their Spotify page (only for the tab that's open: those pages are slow) join when ready.
  * Your own Pulse lists come live from Friends.
  */
-export function useFollowLists(
-  id: string,
-  kind: Kind
-): { followers: Person[] | null; following: Person[] | null; spotifyLoading: boolean } {
+export function useFollowLists(id: string, kind: Kind): { followers: Person[] | null; following: Person[] | null; spotifyLoading: boolean } {
   const me = useApp((s) => s.me)
   const mine = me?.id === id
   const friends = useFriends()
@@ -95,12 +91,16 @@ export function FollowsView({ id, kind }: { id: string; kind: Kind }): React.JSX
         <div className="ptiles follows__list">
           {list.map((p) => (
             <motion.div key={p.id} className="ptile" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-              <button className="ptile__who" onClick={() => navigate(p.id === me?.id ? { name: 'profile' } : { name: 'user', id: p.id })} onMouseEnter={() => prefetchUser(p.id)}>
+              <button
+                className="ptile__who"
+                onClick={() => navigate(p.id === me?.id ? { name: 'profile' } : { name: 'user', id: p.id })}
+                onMouseEnter={() => prefetchUser(p.id)}
+              >
                 <span className="ptile__pic">
                   <Cover src={p.image} round />
                 </span>
                 <b>{p.name}</b>
-                <small>{p.pulse ? <PulseBadge small /> : 'Spotify'}</small>
+                <small>{p.pulse ? 'On Pulse' : 'Spotify'}</small>
               </button>
               {me && p.id !== me.id && (
                 <div className="ptile__actions">
@@ -117,7 +117,9 @@ export function FollowsView({ id, kind }: { id: string; kind: Kind }): React.JSX
         </p>
       ) : (
         list?.length === 0 && (
-          <ErrorState text={kind === 'followers' ? `Nobody follows ${mine ? 'you' : name} yet.` : `${mine ? 'You don’t' : `${name} doesn’t`} follow anyone yet.`} />
+          <ErrorState
+            text={kind === 'followers' ? `Nobody follows ${mine ? 'you' : name} yet.` : `${mine ? 'You don’t' : `${name} doesn’t`} follow anyone yet.`}
+          />
         )
       )}
       {mine && kind === 'following' && (

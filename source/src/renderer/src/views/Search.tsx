@@ -9,7 +9,6 @@ import { TrackList } from '@/components/TrackList'
 import { contextMenuFor, trackMenu } from '@/components/menus'
 import { PlayIcon } from '@/components/Icons'
 import { formatTime } from '@/lib/format'
-import { PulseBadge } from '@/components/PulseBadge'
 import { prefetchUser, rememberPeople, searchKnownPeople, usePulseUsers } from '@/lib/people'
 
 type Kind = 'all' | 'songs' | 'artists' | 'albums' | 'playlists' | 'people'
@@ -326,7 +325,7 @@ export function Search(): React.JSX.Element {
               round
               image={p.image ?? pictures.get(p.id) ?? pulseIds.get(p.id)?.thumb ?? null}
               title={p.name}
-              subtitle={p.pulse || pulseIds.has(p.id) ? <PulseBadge small /> : 'Profile'}
+              subtitle={p.pulse || pulseIds.has(p.id) ? 'On Pulse' : 'Profile'}
               onOpen={() => navigate({ name: 'user', id: p.id })}
               onPrefetch={() => prefetchUser(p.id)}
             />

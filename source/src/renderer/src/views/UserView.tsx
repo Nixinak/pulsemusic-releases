@@ -211,7 +211,7 @@ export function UserView({ id }: { id: string }): React.JSX.Element {
       round
       image={u.image}
       title={u.name}
-      subtitle={pulseIds.has(u.id) ? <PulseBadge small /> : 'Profile'}
+      subtitle={pulseIds.has(u.id) ? 'On Pulse' : 'Profile'}
       onOpen={() => navigate({ name: 'user', id: u.id })}
       onPrefetch={() => prefetchUser(u.id)}
     />
