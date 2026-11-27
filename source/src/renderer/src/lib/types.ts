@@ -82,6 +82,8 @@ export interface SUser {
   display_name: string | null
   images?: SImage[]
   uri: string
+  /** the account's country (ISO code), e.g. CZ */
+  country?: string
 }
 
 export interface Paging<T> {

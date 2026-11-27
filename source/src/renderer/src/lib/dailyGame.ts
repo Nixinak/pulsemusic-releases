@@ -1,41 +1,58 @@
-// The daily games: one game a day from your own most played songs, a streak of days in a row,
-// and totals for your profile. Which game it is changes from day to day (never the same one two
-// days running): Finish the Line, Name the Intro or Pixel Cover.
+// The daily games: one game a day, a streak of days in a row, and totals for your profile.
+// Which game it is changes from day to day (never the same one two days running): Finish the
+// Line, Name the Intro, Pixel Cover or Head to Head. Every game has five rounds: three from the
+// top 10 of Spotify's charts (worldwide and in the country of your Spotify account) and two from
+// your own music (your most played and the biggest songs of artists you play). No artist comes
+// twice in one game (Head to Head aside), and a chart song or album rests a week before it can
+// come again, while there are others.
 // Today's songs are picked once (the same all day, even after a restart) and prepared ahead,
-// while Home shows, so the game starts at once. Lyrics come from where the lyrics view gets
-// them (no Web API cost); the song list costs two requests a day at most.
+// while Home shows, so the game starts at once. The charts and the artists' songs come from
+// Spotify's public pages and lyrics from where the lyrics view gets them (no Web API cost); a
+// chart song's album and cover cost one request the first time it's picked (then kept), your
+// own most played two requests a day at most.
 import { create } from 'zustand'
 import * as sp from './spotify'
 import { getLyrics, type SyncedLine } from './lyrics'
 import { useProfile } from './profile'
 import { ensureLikedIndex, useLikedIndex } from './likedIndex'
+import type { PageTrack } from '@shared/types'
+import { useApp } from './store'
 
-export type GameId = 'line' | 'intro' | 'cover'
+export type GameId = 'line' | 'intro' | 'cover' | 'duel'
 
 export const GAMES: Record<GameId, { name: string; blurb: string; short: string; kind: string }> = {
   line: {
     name: 'Finish the Line',
-    blurb: 'Five lines from your own songs, stopped mid-line. Type what comes next.',
+    blurb: 'Five lines from today’s biggest songs and from your own music, stopped mid-line. Type what comes next.',
     short: 'five lines, stopped mid-line',
     kind: 'Type the missing words'
   },
   intro: {
     name: 'Name the Intro',
-    blurb: 'Three of your songs from the very first second. Every skip or miss plays a little more.',
-    short: 'three songs from the first second',
+    blurb: 'Five songs from the charts and from your own music, from the very first second. Every skip or miss plays a little more.',
+    short: 'five songs from the first second',
     kind: 'Guess songs from 1 second'
   },
   cover: {
     name: 'Pixel Cover',
-    blurb: 'Three album covers from your music, starting as a few big pixels. Name the album before it clears.',
-    short: 'three covers, a few pixels at a time',
+    blurb: 'Five album covers from the charts and from your own music, starting as a few big pixels. Name the album before it clears.',
+    short: 'five covers, a few pixels at a time',
     kind: 'Guess albums from pixels'
+  },
+  duel: {
+    name: 'Head to Head',
+    blurb: 'Two songs, from the charts and from your own music. Pick the one with more plays on Spotify. It gets closer every round.',
+    short: 'five duels, which song has more plays',
+    kind: 'Pick the one with more plays'
   }
 }
 
 export const ROUNDS = 5
 
 export interface Round {
+  /** the song's id, and whether it came from the charts */
+  id?: string
+  chart?: boolean
   track: { uri: string; name: string; artists: { name: string }[] }
   image: string | null
   /** the lines sung just before, shown while it plays */
@@ -55,7 +72,8 @@ export interface DayResult {
   max: number
   /** rounds answered (a game left halfway still counts as played) */
   rounds: number
-  /** Name the Intro and Pixel Cover: each round's tries, s = skipped, x = wrong, h = right */
+  /** Name the Intro and Pixel Cover: each round's tries, s = skipped, x = wrong, h = right.
+   *  Head to Head: one string, a letter a duel (h = right, x = wrong). */
   marks?: string[]
 }
 
@@ -70,7 +88,7 @@ export interface GameStats {
 }
 
 const DAYS_KEY = 'pulse-ftl-days'
-const ROUNDS_KEY = 'pulse-ftl-rounds'
+const ROUNDS_KEY = 'pulse-ftl-rounds-3'
 
 /** Today's date where you are, as YYYY-MM-DD. */
 export const dayKey = (d = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -91,7 +109,7 @@ export const useDailyGame = create<{
   days: Record<string, DayResult>
   preparing: boolean
   open: boolean
-  /** a practice game (any of the three, as often as you like, counted nowhere) */
+  /** a practice game (any of them, as often as you like, counted nowhere) */
   practice: GameId | null
   /** counts practice games, so "Play again" starts a fresh one */
   practiceRun: number
@@ -113,8 +131,10 @@ const dayNumber = (key: string): number => {
   const [y, m, d] = key.split('-').map(Number)
   return Math.round(Date.UTC(y, m - 1, d) / 86400_000)
 }
-const ORDER: GameId[] = ['line', 'intro', 'cover']
-/** Every three days each game comes once, in a shuffled order. */
+/** All the games, in the order the practice list shows them. */
+export const ORDER: GameId[] = ['line', 'intro', 'cover', 'duel']
+const K = ORDER.length
+/** Every K days each game comes once, in a shuffled order. */
 function blockOrder(block: number): GameId[] {
   const rnd = seeded(`pulse-games-${block}`)
   const list = ORDER.slice()
@@ -127,11 +147,11 @@ function blockOrder(block: number): GameId[] {
 /** The game of a day: random, the same for that day everywhere, never two days in a row. */
 export function gameFor(key = dayKey()): GameId {
   const n = dayNumber(key)
-  const b = Math.floor(n / 3)
+  const b = Math.floor(n / K)
   let order = blockOrder(b)
   // the last of the block before stays last (only the first two ever swap), so this is safe
-  if (order[0] === blockOrder(b - 1)[2]) order = [order[1], order[0], order[2]]
-  return order[n - b * 3]
+  if (order[0] === blockOrder(b - 1)[K - 1]) order = [order[1], order[0], ...order.slice(2)]
+  return order[n - b * K]
 }
 /** Today's game: the one already played today, or the day's pick. */
 export function todayGame(): GameId {
@@ -242,14 +262,35 @@ function seeded(seed: string): () => number {
   }
 }
 
-/** A line worth guessing: well into the song, 4 to 10 words, no ad-libs, with room after it. */
+/** The words of a line, a dash or other lone punctuation stuck to the word before it (or after
+ *  it, at the start), so a blank is never just a "–" nobody can type. */
+function wordsOf(text: string): string[] {
+  const out: string[] = []
+  for (const t of text.trim().split(/\s+/).filter(Boolean)) {
+    if (plain(t) || !out.length) out.push(t)
+    else out[out.length - 1] += ` ${t}`
+  }
+  // a line that starts with punctuation: it goes with the first real word
+  if (out.length > 1 && !plain(out[0])) out.splice(0, 2, `${out[0]} ${out[1]}`)
+  return out
+}
+
+/** A round saved before wordsOf: its blanks put together again the same way. */
+function tidyRound(r: Round): Round {
+  if ([...r.shownWords, ...r.hidden].every((w) => plain(w))) return r
+  const n = r.hidden.filter((w) => plain(w)).length
+  const all = wordsOf([...r.shownWords, ...r.hidden].join(' '))
+  return n ? { ...r, shownWords: all.slice(0, -n), hidden: all.slice(-n) } : r
+}
+
+/** A line worth guessing: well into the song, 5 to 10 words, no ad-libs, with room after it. */
 function pickLine(lines: SyncedLine[], rnd: () => number): number | null {
   const ok: number[] = []
   lines.forEach((l, i) => {
-    const words = l.text.trim().split(/\s+/).filter(Boolean)
+    const words = wordsOf(l.text)
     const next = lines[i + 1]
     if (i < 2 || l.timeMs < 15_000 || !next || next.timeMs - l.timeMs < 1800) return
-    if (words.length < 4 || words.length > 10 || /[()[\]]/.test(l.text)) return
+    if (words.length < 5 || words.length > 10 || /[()[\]]/.test(l.text)) return
     if (!lines[i - 1]?.text.trim()) return
     ok.push(i)
   })
@@ -267,22 +308,72 @@ export interface PoolTrack {
   album: { id: string; uri: string; name: string }
   image: string | null
   durationMs: number
+  artistIds?: string[]
+  /** Spotify's all-time play count (the artists' big songs have one) */
+  plays?: number
+  /** a chart song: which chart and where on it */
+  chart?: 'world' | 'country'
+  rank?: number
+  /** album, single or compilation */
+  albumType?: string
 }
 
-const POOL_KEY = 'pulse-daily-pool'
+const POOL_KEY = 'pulse-daily-pool-2'
 const slimTrack = (t: import('./types').STrack): PoolTrack => ({
   id: t.id,
   uri: t.uri,
   name: t.name,
   artists: t.artists.map((a) => a.name),
+  artistIds: t.artists.map((a) => a.id),
   album: { id: t.album?.id ?? '', uri: t.album?.uri ?? '', name: t.album?.name ?? '' },
   image: sp.pickImage(t.album?.images, 640),
-  durationMs: t.duration_ms
+  durationMs: t.duration_ms,
+  albumType: t.album?.album_type
+})
+const pageTrack = (t: PageTrack): PoolTrack => ({
+  id: t.id,
+  uri: t.uri,
+  name: t.name,
+  artists: t.artists.map((a) => a.name),
+  artistIds: t.artists.map((a) => a.id),
+  album: { id: t.album?.id ?? '', uri: t.album?.uri ?? '', name: t.album?.name ?? '' },
+  image: t.album?.image ?? null,
+  durationMs: t.durationMs,
+  plays: t.playcount || undefined
 })
 
-let pooling: Promise<PoolTrack[]> | null = null
-/** Your most played songs (last weeks first, then months), read once a day. */
-export function todayPool(): Promise<PoolTrack[]> {
+/* ---------- your own music ---------- */
+
+/** How many of the artists you play give their biggest songs each day (a different handful
+ *  every day), how many songs each, and how many of your own most played go in beside them. */
+const HIT_ARTISTS = 12
+const HITS_EACH = 6
+const OWN_SONGS = 25
+/** The artists' pages load one at a time in the background (a few seconds each, then kept for
+ *  a week). Today's list waits this long for them, then goes with what's there. */
+const HIT_WAIT = 12_000
+
+/** The artists' biggest songs, from their public Spotify pages, as many as load in time. */
+async function artistHits(ids: string[]): Promise<PoolTrack[]> {
+  const pages: PageTrack[][] = []
+  // the loads go on after the wait, so the pages are saved for the days to come
+  const all = (async () => {
+    for (const id of ids) {
+      const page = await window.pulse?.artistPage?.(id).catch(() => null)
+      pages.push((page?.topTracks ?? []).slice(0, HITS_EACH))
+    }
+  })()
+  await Promise.race([all, new Promise((r) => setTimeout(r, HIT_WAIT))])
+  return pages
+    .flat()
+    .filter((t) => t.id && t.uri && t.durationMs)
+    .map(pageTrack)
+}
+
+let owning: Promise<PoolTrack[]> | null = null
+/** Your side of today's songs, read once a day: your own most played (last weeks first) and
+ *  the biggest songs of artists you play. */
+export function ownPool(): Promise<PoolTrack[]> {
   const today = dayKey()
   try {
     const saved = JSON.parse(localStorage.getItem(POOL_KEY) ?? 'null') as { day: string; tracks: PoolTrack[] } | null
@@ -290,11 +381,15 @@ export function todayPool(): Promise<PoolTrack[]> {
   } catch {
     /* read again below */
   }
-  pooling ??= (async () => {
+  owning ??= (async () => {
     const [short, mid] = await Promise.all([sp.getTopTracks('short_term', 20).catch(() => null), sp.getTopTracks('medium_term', 50).catch(() => null)])
-    const tracks = [...(short?.items ?? []), ...(mid?.items ?? [])]
+    const own = [...(short?.items ?? []), ...(mid?.items ?? [])]
       .filter((t, i, l) => t?.id && !t.is_local && l.findIndex((x) => x.id === t.id) === i)
       .map(slimTrack)
+    // the artists you play, most played first; today's handful picked from the first thirty
+    const artists = [...new Set(own.flatMap((t) => t.artistIds ?? []).filter(Boolean))].slice(0, 30)
+    const hits = await artistHits(shuffled(artists, seeded(`${today}-artists`)).slice(0, HIT_ARTISTS))
+    const tracks = [...own.slice(0, OWN_SONGS), ...hits].filter((t, i, l) => l.findIndex((x) => x.id === t.id) === i)
     if (tracks.length >= 8)
       try {
         localStorage.setItem(POOL_KEY, JSON.stringify({ day: today, tracks }))
@@ -302,6 +397,210 @@ export function todayPool(): Promise<PoolTrack[]> {
         /* storage unavailable */
       }
     return tracks
+  })().finally(() => {
+    owning = null
+  })
+  return owning
+}
+
+/* ---------- the charts ---------- */
+
+/** Spotify's own Top 50 lists, read from their public pages: worldwide, and the country of your
+ *  Spotify account where Pulse knows its list (others get the worldwide one alone). A list
+ *  whose page doesn't say Top 50 is left out, so a changed one can't bring in something else. */
+const WORLD_TOP = '37i9dQZEVXbMDoHDwVN2tF'
+const COUNTRY_TOP: Record<string, string> = {
+  CZ: '37i9dQZEVXbIP3c3fqVrJY',
+  SK: '37i9dQZEVXbKIVTPX9a2Sb',
+  PL: '37i9dQZEVXbN6itCcaL3Tt',
+  DE: '37i9dQZEVXbJiZcmkrIHGU',
+  AT: '37i9dQZEVXbKNHh6NIXu36',
+  GB: '37i9dQZEVXbLnolsZ8PSNw',
+  US: '37i9dQZEVXbLRQDuF5jeBp'
+}
+/** The top of a chart the games take from, and how far down they go when the top songs all
+ *  came in the last week. */
+const TOP = 10
+const DEEP = 25
+/** A chart song or album isn't picked again for this many days, while others are left. */
+const REST_DAYS = 7
+/** Of the five rounds, how many come from the charts; the rest are from your own music. */
+const CHART_ROUNDS = 3
+/** At most this many chart songs are looked up (album, cover) for one game. */
+const MAX_LOOKUPS = 12
+
+export interface ChartSong {
+  id: string
+  uri: string
+  name: string
+  artists: string[]
+  durationMs: number
+  rank: number
+  chart: 'world' | 'country'
+}
+
+const CHARTS_KEY = 'pulse-daily-charts'
+let charting: Promise<ChartSong[]> | null = null
+/** Today's charts, read once a day: worldwide and your country, one list, best rank first. */
+export function todayCharts(): Promise<ChartSong[]> {
+  const today = dayKey()
+  const cc = (useApp.getState().me?.country ?? '').toUpperCase()
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHARTS_KEY) ?? 'null') as { day: string; cc: string; songs: ChartSong[] } | null
+    if (saved?.day === today && saved.cc === cc && saved.songs.length) return Promise.resolve(saved.songs)
+  } catch {
+    /* read again below */
+  }
+  charting ??= (async () => {
+    const read = async (id: string, chart: ChartSong['chart']): Promise<ChartSong[]> => {
+      const list = await window.pulse?.people?.embedPlaylist(id).catch(() => null)
+      if (!list || !/top\s*50|top songs/i.test(list.name)) return []
+      return list.tracks
+        .filter((t) => t.id && t.uri && t.durationMs)
+        .slice(0, 50)
+        .map((t, i) => ({ id: t.id, uri: t.uri, name: t.name, artists: t.artists, durationMs: t.durationMs, rank: i + 1, chart }))
+    }
+    const [world, country] = await Promise.all([read(WORLD_TOP, 'world'), COUNTRY_TOP[cc] ? read(COUNTRY_TOP[cc], 'country') : Promise.resolve([])])
+    // one list, the two charts taking turns: world #1, your country's #1, world #2…
+    const songs: ChartSong[] = []
+    for (let i = 0; i < 50; i++) for (const s of [world[i], country[i]]) if (s && !songs.some((o) => o.id === s.id)) songs.push(s)
+    if (songs.length)
+      try {
+        localStorage.setItem(CHARTS_KEY, JSON.stringify({ day: today, cc, songs }))
+      } catch {
+        /* storage unavailable */
+      }
+    return songs
+  })().finally(() => {
+    charting = null
+  })
+  return charting
+}
+
+const chartTrack = (s: ChartSong): PoolTrack => ({
+  id: s.id,
+  uri: s.uri,
+  name: s.name,
+  artists: s.artists,
+  album: { id: '', uri: '', name: '' },
+  image: null,
+  durationMs: s.durationMs,
+  chart: s.chart,
+  rank: s.rank
+})
+
+/** Chart songs looked up once (album, cover, artists), kept on disk: songs don't change. */
+const DETAILS_KEY = 'pulse-game-tracks'
+type Detail = PoolTrack & { at: number; playsAt?: number }
+let details: Record<string, Detail> = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(DETAILS_KEY) ?? '{}') as Record<string, Detail>
+  } catch {
+    return {}
+  }
+})()
+function saveDetails(): void {
+  const keys = Object.keys(details)
+  // the newest 400 are plenty (the charts move slowly)
+  if (keys.length > 400)
+    details = Object.fromEntries(
+      keys
+        .sort((a, b) => details[b].at - details[a].at)
+        .slice(0, 400)
+        .map((k) => [k, details[k]])
+    )
+  try {
+    localStorage.setItem(DETAILS_KEY, JSON.stringify(details))
+  } catch {
+    /* storage unavailable */
+  }
+}
+/** A chart song with its album, cover and artists: from disk, or one request the first time. */
+async function detailed(t: PoolTrack): Promise<PoolTrack | null> {
+  const known = details[t.id]
+  if (known) return { ...known, chart: t.chart, rank: t.rank }
+  try {
+    const full = slimTrack(await sp.getTrack(t.id))
+    details[t.id] = { ...full, at: Date.now() }
+    saveDetails()
+    return { ...full, chart: t.chart, rank: t.rank }
+  } catch {
+    return null
+  }
+}
+/** A song with its play count, from its artist's public page (kept a week by the app). */
+async function withPlays(t: PoolTrack): Promise<PoolTrack> {
+  const known = details[t.id]
+  if (t.plays) return t
+  if (known?.plays && Date.now() - (known.playsAt ?? 0) < 7 * 86400_000) return { ...t, plays: known.plays }
+  const artist = t.artistIds?.[0]
+  if (!artist) return t
+  const page = await window.pulse?.artistPage?.(artist).catch(() => null)
+  const hit = page?.topTracks?.find((x) => x.id === t.id) ?? page?.topTracks?.find((x) => baseTitle(x.name) === baseTitle(t.name))
+  if (!hit?.playcount) return t
+  if (known) {
+    details[t.id] = { ...known, plays: hit.playcount, playsAt: Date.now() }
+    saveDetails()
+  }
+  return { ...t, plays: hit.playcount }
+}
+
+/** What the daily games took from the charts, by day: a chart song (its id) or album
+ *  ("album:" and its id) rests a week before it's picked again. */
+const SEEN_KEY = 'pulse-daily-seen'
+function recentlySeen(): Record<string, string> {
+  const today = dayKey()
+  const from = dayKey(new Date(Date.now() - REST_DAYS * 86400_000))
+  try {
+    const all = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, string>
+    // today's own picks don't count, so the day's game comes out the same every time
+    return Object.fromEntries(Object.entries(all).filter(([, d]) => d < today && d >= from))
+  } catch {
+    return {}
+  }
+}
+function markSeen(keys: string[]): void {
+  if (!keys.length) return
+  const today = dayKey()
+  const from = dayKey(new Date(Date.now() - 30 * 86400_000))
+  try {
+    const all = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, string>
+    for (const k of keys) all[k] = today
+    localStorage.setItem(SEEN_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).filter(([, d]) => d >= from))))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** The chart songs in the order a game tries them: the top 10s (worldwide and your country) in
+ *  a random order, then (when those all came in the last week) places 11 to 25, then the top
+ *  10s again, longest ago first. Practice goes by none of that: any of the top 25, at random. */
+function chartOrder(songs: ChartSong[], rnd: () => number, daily: boolean): PoolTrack[] {
+  if (!daily)
+    return shuffled(
+      songs.filter((s) => s.rank <= DEEP),
+      rnd
+    ).map(chartTrack)
+  const seen = recentlySeen()
+  const top = songs.filter((s) => s.rank <= TOP)
+  const deep = songs.filter((s) => s.rank > TOP && s.rank <= DEEP)
+  const fresh = (l: ChartSong[]): ChartSong[] =>
+    shuffled(
+      l.filter((s) => !seen[s.id]),
+      rnd
+    )
+  const stale = top.filter((s) => seen[s.id]).sort((a, b) => (seen[a.id] < seen[b.id] ? -1 : 1))
+  return [...fresh(top), ...fresh(deep), ...stale].map(chartTrack)
+}
+
+let pooling: Promise<PoolTrack[]> | null = null
+/** All of today's songs: the charts (looked-up ones with their covers) and your own. Guesses
+ *  are picked from these and your liked songs. */
+export function todayPool(): Promise<PoolTrack[]> {
+  pooling ??= (async () => {
+    const [charts, own] = await Promise.all([todayCharts().catch(() => []), ownPool().catch(() => [])])
+    const chart = charts.map((s) => (details[s.id] ? { ...details[s.id], chart: s.chart, rank: s.rank } : chartTrack(s)))
+    return [...chart, ...own].filter((t, i, l) => l.findIndex((x) => x.id === t.id) === i)
   })().finally(() => {
     pooling = null
   })
@@ -320,34 +619,205 @@ function shuffled<T>(list: T[], rnd: () => number): T[] {
 /** A title without its version: "Song - Remastered 2011" and "Song (feat. X)" are "song". */
 export const baseTitle = (name: string): string => plain(name.replace(/\s+[-–—]\s+.*$/, '').replace(/\s*[([].*$/, ''))
 
-export const INTRO_ROUNDS = 3
-export const COVER_ROUNDS = 3
+/** Two songs share an artist (any of them, features too). */
+const sameArtist = (a: string[], b: string[]): boolean => a.some((x) => b.some((y) => plain(x) === plain(y)))
 
-/** Name the Intro: three of your songs, the same all day. */
-export async function introRounds(seed = `${dayKey()}-intro`): Promise<PoolTrack[]> {
-  const pool = await todayPool()
-  const rnd = seeded(seed)
-  const out: PoolTrack[] = []
-  for (const t of shuffled(pool, rnd)) {
-    if (out.length >= INTRO_ROUNDS) break
-    // long enough for the 16 seconds, and not a second version of a song already in
-    if (t.durationMs < 45_000 || out.some((o) => baseTitle(o.name) === baseTitle(t.name))) continue
-    out.push(t)
+/** Picks a game's songs: from each list (in its order) as many as it wants, every one by
+ *  artists not yet in the game and fitting (`fits`: no second version of a song already in…).
+ *  Short, it takes anything new from any of the lists; only a tiny library then gets an artist
+ *  twice, so a game always has its rounds. */
+function pickMix<T>(groups: { list: T[]; want: number }[], count: number, artistsOf: (t: T) => string[], fits: (t: T, chosen: T[]) => boolean): T[] {
+  const chosen: T[] = []
+  const take = (list: T[], want: number, strict: boolean): void => {
+    for (const t of list) {
+      if (want <= 0 || chosen.length >= count) return
+      if (chosen.includes(t) || !fits(t, chosen)) continue
+      if (strict && chosen.some((c) => sameArtist(artistsOf(t), artistsOf(c)))) continue
+      chosen.push(t)
+      want--
+    }
   }
-  return out
+  for (const g of groups) take(g.list, g.want, true)
+  const all = groups.flatMap((g) => g.list)
+  take(all, count - chosen.length, true)
+  take(all, count - chosen.length, false)
+  return chosen
 }
 
-/** Pixel Cover: three different albums of yours with a cover, the same all day. */
-export async function coverRounds(seed = `${dayKey()}-cover`): Promise<PoolTrack[]> {
-  const pool = await todayPool()
-  const rnd = seeded(seed)
-  const out: PoolTrack[] = []
-  for (const t of shuffled(pool, rnd)) {
-    if (out.length >= COVER_ROUNDS) break
-    if (!t.image || !t.album.id || out.some((o) => o.album.id === t.album.id || plain(o.album.name) === plain(t.album.name))) continue
-    out.push(t)
+/** A daily game's picks, kept for the day: the same songs every time it opens, and the chart
+ *  songs marked as used only once. Practice picks anew every time. */
+const PICKS_KEY = 'pulse-daily-picks'
+async function dayPicks<T>(game: GameId, daily: boolean, pick: () => Promise<T[]>, seenOf: (list: T[]) => string[]): Promise<T[]> {
+  if (!daily) return pick()
+  const today = dayKey()
+  try {
+    const saved = JSON.parse(localStorage.getItem(PICKS_KEY) ?? 'null') as { day: string; game: GameId; list: T[] } | null
+    if (saved?.day === today && saved.game === game && saved.list.length >= ROUNDS) return saved.list
+  } catch {
+    /* picked again below */
   }
-  return out
+  const list = await pick()
+  if (list.length >= ROUNDS) {
+    markSeen(seenOf(list))
+    try {
+      localStorage.setItem(PICKS_KEY, JSON.stringify({ day: today, game, list }))
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  return list
+}
+
+export const INTRO_ROUNDS = 5
+export const COVER_ROUNDS = 5
+
+/** Name the Intro: three songs from the charts' top 10s and two of your own, the same all day. */
+export function introRounds(seed?: string): Promise<PoolTrack[]> {
+  const daily = !seed
+  return dayPicks(
+    'intro',
+    daily,
+    async () => {
+      const rnd = seeded(seed ?? `${dayKey()}-intro`)
+      const [charts, own] = await Promise.all([todayCharts().catch(() => []), ownPool().catch(() => [])])
+      // long enough for the pieces, and not a second version of a song already in
+      const fits = (t: PoolTrack, out: PoolTrack[]): boolean =>
+        t.durationMs >= 45_000 && !out.some((o) => o.id === t.id || baseTitle(o.name) === baseTitle(t.name))
+      const chosen = pickMix(
+        [
+          { list: chartOrder(charts, rnd, daily), want: CHART_ROUNDS },
+          { list: shuffled(own, rnd), want: INTRO_ROUNDS - CHART_ROUNDS }
+        ],
+        INTRO_ROUNDS,
+        (t) => t.artists,
+        fits
+      )
+      // the chart songs get their covers (shown when you've got it)
+      const full = await Promise.all(chosen.map(async (t) => (t.chart ? ((await detailed(t)) ?? t) : t)))
+      return shuffled(full, rnd)
+    },
+    (list) => list.filter((t) => t.chart).map((t) => t.id)
+  )
+}
+
+/** Pixel Cover: three albums behind the charts' top 10s (real albums before singles, where
+ *  there are) and two of your own, the same all day. */
+export function coverRounds(seed?: string): Promise<PoolTrack[]> {
+  const daily = !seed
+  return dayPicks(
+    'cover',
+    daily,
+    async () => {
+      const rnd = seeded(seed ?? `${dayKey()}-cover`)
+      const [charts, own] = await Promise.all([todayCharts().catch(() => []), ownPool().catch(() => [])])
+      const seen = daily ? recentlySeen() : {}
+      // the chart songs' albums, looked up in order until there are enough new ones
+      const fresh: PoolTrack[] = []
+      const rested: PoolTrack[] = []
+      let lookups = 0
+      for (const s of chartOrder(charts, rnd, daily)) {
+        if (fresh.filter((t, i, l) => !l.slice(0, i).some((o) => sameArtist(o.artists, t.artists))).length >= CHART_ROUNDS + 2) break
+        if (!details[s.id] && ++lookups > MAX_LOOKUPS) break
+        const t = await detailed(s)
+        if (!t?.image || !t.album.id || [...fresh, ...rested].some((o) => o.album.id === t.album.id)) continue
+        ;(seen[`album:${t.album.id}`] ? rested : fresh).push(t)
+      }
+      const albumsFirst = [...fresh.filter((t) => t.albumType === 'album'), ...fresh.filter((t) => t.albumType !== 'album'), ...rested]
+      const fits = (t: PoolTrack, out: PoolTrack[]): boolean =>
+        !!t.image && !!t.album.id && !!t.album.name && !out.some((o) => o.album.id === t.album.id || plain(o.album.name) === plain(t.album.name))
+      const chosen = pickMix(
+        [
+          { list: albumsFirst, want: CHART_ROUNDS },
+          { list: shuffled(own, rnd), want: COVER_ROUNDS - CHART_ROUNDS }
+        ],
+        COVER_ROUNDS,
+        (t) => t.artists,
+        fits
+      )
+      return shuffled(chosen, rnd)
+    },
+    (list) => list.filter((t) => t.chart).map((t) => `album:${t.album.id}`)
+  )
+}
+
+/** Head to Head: two songs a duel, each with Spotify's play count, the same all day. The
+ *  first duels are far apart (one has several times the plays), the last ones close. Chart
+ *  songs come first, your own fill in; an artist may come back in another duel. */
+export interface Duel {
+  a: PoolTrack
+  b: PoolTrack
+}
+/** how many times the bigger song's plays may be the smaller's, from the first duel to the last */
+const RATIOS: [number, number][] = [
+  [2.5, Infinity],
+  [1.7, 3],
+  [1.35, 2],
+  [1.15, 1.5],
+  [1, 1.2]
+]
+export const DUEL_ROUNDS = RATIOS.length
+/** How long a duel game waits for chart songs' play counts (from the artists' pages, then kept). */
+const PLAYS_WAIT = 15_000
+export function duelRounds(seed?: string): Promise<Duel[]> {
+  const daily = !seed
+  return dayPicks(
+    'duel',
+    daily,
+    async () => {
+      const rnd = seeded(seed ?? `${dayKey()}-duel`)
+      const [charts, own] = await Promise.all([todayCharts().catch(() => []), ownPool().catch(() => [])])
+      // chart songs with their play counts, as many as come in time (up to ten)
+      const chart: PoolTrack[] = []
+      const counting = (async () => {
+        let lookups = 0
+        for (const s of chartOrder(charts, rnd, daily)) {
+          if (chart.length >= 10) return
+          if (!details[s.id] && ++lookups > MAX_LOOKUPS) return
+          const t = await detailed(s)
+          const p = t && (await withPlays(t))
+          if (p?.plays) chart.push(p)
+        }
+      })()
+      await Promise.race([counting, new Promise((r) => setTimeout(r, PLAYS_WAIT))])
+      const counted = [
+        ...chart.slice(),
+        ...shuffled(
+          own.filter((t) => t.plays),
+          rnd
+        )
+      ]
+      const out: Duel[] = []
+      const used = (t: PoolTrack): boolean => out.some((d) => d.a.id === t.id || d.b.id === t.id)
+      const ratio = (x: PoolTrack, y: PoolTrack): number => Math.max(x.plays!, y.plays!) / Math.max(1, Math.min(x.plays!, y.plays!))
+      for (const [lo, hi] of [...RATIOS, ...RATIOS]) {
+        if (out.length >= DUEL_ROUNDS) break
+        let pair: [PoolTrack, PoolTrack] | null = null
+        // the right distance if there is one, else any two (never a tie, never one artist twice)
+        for (const close of [true, false]) {
+          for (const a of counted) {
+            if (used(a)) continue
+            const b = counted.find(
+              (t) => t !== a && !used(t) && !sameArtist(t.artists, a.artists) && t.plays !== a.plays && (!close || (ratio(a, t) >= lo && ratio(a, t) <= hi))
+            )
+            if (b) {
+              pair = [a, b]
+              break
+            }
+          }
+          if (pair) break
+        }
+        if (!pair) break
+        // which side the bigger one is on is random too
+        out.push(rnd() < 0.5 ? { a: pair[0], b: pair[1] } : { a: pair[1], b: pair[0] })
+      }
+      return out
+    },
+    (list) =>
+      list
+        .flatMap((d) => [d.a, d.b])
+        .filter((t) => t.chart)
+        .map((t) => t.id)
+  )
 }
 
 /** Reads your liked songs in (cheaply, see likedIndex), so guesses can be any of them. */
@@ -367,42 +837,79 @@ export function guessPool(today: PoolTrack[]): PoolTrack[] {
   return out
 }
 
-/** Finish the Line's lines from your songs, picked with this seed. */
-async function lineRounds(seed: string): Promise<Round[]> {
-  const rnd = seeded(seed)
-  const pool = shuffled(await todayPool(), rnd)
-  const out: Round[] = []
-  for (let at = 0; at < pool.length && out.length < ROUNDS; at += 6) {
-    const batch = pool.slice(at, at + 6)
-    const found = await Promise.all(
-      batch.map((t) => getLyrics({ id: t.id, name: t.name, artists: t.artists, album: t.album.name, durationMs: t.durationMs }).catch(() => null))
-    )
-    batch.forEach((t, k) => {
-      const lyr = found[k]
-      if (out.length >= ROUNDS || lyr?.kind !== 'synced') return
-      const i = pickLine(lyr.lines, rnd)
-      if (i === null) return
-      const line = lyr.lines[i]
-      const words = line.text.trim().split(/\s+/)
-      const n = Math.min(3, Math.max(1, Math.ceil(words.length / 3)))
-      const hidden = words.slice(-n)
-      if (n === 1 && plain(hidden[0]).length < 2) return
-      out.push({
-        track: { uri: t.uri, name: t.name, artists: t.artists.map((name) => ({ name })) },
-        image: t.image,
-        before: lyr.lines.slice(Math.max(0, i - 2), i).filter((l) => l.text.trim()),
-        line,
-        endMs: lyr.lines[i + 1].timeMs,
-        shownWords: words.slice(0, -n),
-        hidden
-      })
-    })
+/** A Finish the Line round from a song's lyrics, or none when no line fits. */
+function lineRound(t: PoolTrack, lines: SyncedLine[], rnd: () => number): Round | null {
+  const i = pickLine(lines, rnd)
+  if (i === null) return null
+  const line = lines[i]
+  const words = wordsOf(line.text)
+  // about half the line is blank: 3 words of 5 or 6, 4 of 7 and more
+  const n = Math.min(4, Math.max(2, Math.ceil(words.length / 2)))
+  return {
+    id: t.id,
+    chart: !!t.chart,
+    track: { uri: t.uri, name: t.name, artists: t.artists.map((name) => ({ name })) },
+    image: t.image,
+    // only the line before is shown (you still hear a little more)
+    before: lines.slice(Math.max(0, i - 1), i).filter((l) => l.text.trim()),
+    line,
+    endMs: lines[i + 1].timeMs,
+    shownWords: words.slice(0, -n),
+    hidden: words.slice(-n)
   }
-  return out
+}
+
+/** Finish the Line's five lines: three from the charts' top 10s, two from your own music, each
+ *  by a different artist. Lyrics are read six songs at a time until there are enough. */
+async function lineRounds(seed: string, daily: boolean): Promise<Round[]> {
+  const rnd = seeded(seed)
+  const [charts, own] = await Promise.all([todayCharts().catch(() => []), ownPool().catch(() => [])])
+  const chartList = chartOrder(charts, rnd, daily)
+  const ownList = shuffled(own, rnd)
+  const out: Round[] = []
+  const songOf = new Map<string, PoolTrack>()
+  const artistsOf = (r: Round): string[] => r.track.artists.map((a) => a.name)
+  const clash = (t: PoolTrack, strict: boolean): boolean =>
+    out.some((r) => r.track.uri === t.uri || baseTitle(r.track.name) === baseTitle(t.name) || (strict && sameArtist(t.artists, artistsOf(r))))
+  const collect = async (list: PoolTrack[], want: number, strict = true): Promise<void> => {
+    let got = 0
+    let at = 0
+    while (at < list.length && got < want && out.length < ROUNDS) {
+      const batch: PoolTrack[] = []
+      while (batch.length < 6 && at < list.length) {
+        const t = list[at++]
+        if (!clash(t, strict) && !(strict && batch.some((b) => sameArtist(b.artists, t.artists)))) batch.push(t)
+      }
+      const found = await Promise.all(
+        batch.map((t) => getLyrics({ id: t.id, name: t.name, artists: t.artists, album: t.album.name, durationMs: t.durationMs }).catch(() => null))
+      )
+      batch.forEach((t, k) => {
+        const lyr = found[k]
+        if (got >= want || out.length >= ROUNDS || lyr?.kind !== 'synced' || clash(t, strict)) return
+        const r = lineRound(t, lyr.lines, rnd)
+        if (!r) return
+        out.push(r)
+        songOf.set(t.id, t)
+        got++
+      })
+    }
+  }
+  await collect(chartList, CHART_ROUNDS)
+  await collect(ownList, ROUNDS - out.length)
+  // short (songs without timed lyrics): anything new, then, only for a tiny library, an artist twice
+  if (out.length < ROUNDS) await collect([...chartList, ...ownList], ROUNDS - out.length)
+  if (out.length < ROUNDS) await collect([...chartList, ...ownList], ROUNDS - out.length, false)
+  // the chart songs get their covers (behind the round)
+  for (const r of out) {
+    const t = r.id ? songOf.get(r.id) : undefined
+    if (r.chart && !r.image && t) r.image = (await detailed(t))?.image ?? null
+  }
+  if (daily) markSeen(out.filter((r) => r.chart && r.id).map((r) => r.id!))
+  return shuffled(out, rnd)
 }
 
 /** Five new lines for practice (nothing saved). */
-export const practiceLineRounds = (): Promise<Round[]> => lineRounds(practiceSeed())
+export const practiceLineRounds = (): Promise<Round[]> => lineRounds(practiceSeed(), false)
 
 let preparing: Promise<Round[]> | null = null
 
@@ -412,14 +919,14 @@ export function todayRounds(): Promise<Round[]> {
   const today = dayKey()
   try {
     const saved = JSON.parse(localStorage.getItem(ROUNDS_KEY) ?? 'null') as { day: string; rounds: Round[] } | null
-    if (saved?.day === today && saved.rounds.length >= 2) return Promise.resolve(saved.rounds)
+    if (saved?.day === today && saved.rounds.length >= ROUNDS) return Promise.resolve(saved.rounds.map(tidyRound))
   } catch {
     /* picked again below */
   }
   preparing ??= (async () => {
     useDailyGame.setState({ preparing: true })
-    const out = await lineRounds(today)
-    if (out.length >= 2)
+    const out = await lineRounds(today, true)
+    if (out.length >= ROUNDS)
       try {
         localStorage.setItem(ROUNDS_KEY, JSON.stringify({ day: today, rounds: out }))
       } catch {
@@ -438,8 +945,16 @@ export function prepareToday(): void {
   if (statsOf(useDailyGame.getState().days).today) return
   const game = gameFor()
   if (game === 'line') return void todayRounds().catch(() => null)
-  void ensureLikedIndex()
   useDailyGame.setState({ preparing: true })
+  if (game === 'duel')
+    return void duelRounds()
+      .then((list) => {
+        // the covers load now, so the first duel shows at once
+        for (const d of list) for (const t of [d.a, d.b]) if (t.image) new Image().src = t.image
+      })
+      .catch(() => null)
+      .finally(() => useDailyGame.setState({ preparing: false }))
+  void ensureLikedIndex()
   void (game === 'intro' ? introRounds() : coverRounds())
     .then((list) => {
       // the covers load now, so the first pixels show at once
@@ -450,3 +965,16 @@ export function prepareToday(): void {
 }
 
 export { plain as plainWord }
+
+/** A word with spoken and written forms made the same, so a guess in spoken Czech still
+ *  counts: cítím = cejtim, mého = mýho = mejho, být = bejt, okno = vokno; y = i, a double
+ *  letter is one, and an English "goin'" is "going". Compare it besides plainWord, not
+ *  instead of it: typing without accents (meho for mého) is plainWord's job. */
+export function looseWord(w: string): string {
+  const spoken = w.toLowerCase().replace(/ej/g, 'í').replace(/[ýé]/g, 'í')
+  return plain(spoken)
+    .replace(/y/g, 'i')
+    .replace(/^vo/, 'o')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/in$/, 'ing')
+}

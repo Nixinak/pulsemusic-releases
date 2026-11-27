@@ -1,4 +1,4 @@
-// Finish the Line, one of the daily games. Pulse plays one of your most played songs from a few
+// Finish the Line, one of the daily games. Pulse plays a song by an artist you listen to from a few
 // seconds before a line and stops right as it starts; you type the missing words, then the line
 // plays and the words show up, right or wrong. Five rounds, once a day, with a streak of days.
 // Today's lines are prepared ahead (see lib/dailyGame.ts), so the game starts at once. Each round
@@ -7,8 +7,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { livePosition, playUris, togglePlay, usePlayer } from '@/lib/player'
-import { closeDailyGame, plainWord as plain, practiceLineRounds, recordToday, statsOf, todayRounds, useDailyGame, type Round } from '@/lib/dailyGame'
-import { DoneView, GameTop, PracticeDone, wait } from './GameParts'
+import { closeDailyGame, looseWord, plainWord as plain, practiceLineRounds, recordToday, statsOf, todayRounds, useDailyGame, type Round } from '@/lib/dailyGame'
+import { DoneView, GameTop, PracticeDone, stopGameMusic, wait } from './GameParts'
 import { PlayIcon } from './Icons'
 
 type Phase = 'finding' | 'listening' | 'guess' | 'reveal' | 'done' | 'error'
@@ -27,13 +27,17 @@ function distance(a: string, b: string): number {
   return d[b.length]
 }
 
-/** 100 for the word, 60 for nearly (one letter off), 0 otherwise. */
+/** 100 for the word, also written the spoken way (cejtim for cítím) or without accents; 60 for
+ *  nearly (a letter off, two in a long word); 0 otherwise. */
 function scoreWord(guess: string | undefined, want: string): number {
   const g = plain(guess ?? '')
   const w = plain(want)
   if (!g) return 0
-  if (g === w) return 100
-  return w.length >= 4 && distance(g, w) <= 1 ? 60 : 0
+  const lg = looseWord(guess ?? '')
+  const lw = looseWord(want)
+  if (g === w || lg === lw) return 100
+  const off = Math.min(distance(g, w), distance(lg, lw))
+  return (w.length >= 4 && off <= 1) || (w.length >= 8 && off <= 2) ? 60 : 0
 }
 
 export function LineGame({ practice = false }: { practice?: boolean }): React.JSX.Element {
@@ -47,6 +51,8 @@ export function LineGame({ practice = false }: { practice?: boolean }): React.JS
   const alive = useRef(true)
   const run = useRef(0)
   const inputs = useRef<(HTMLInputElement | null)[]>([])
+  /** this game's songs, so closing it stops only them */
+  const uris = useRef<string[]>([])
   const close = closeDailyGame
 
   useEffect(() => {
@@ -59,6 +65,7 @@ export function LineGame({ practice = false }: { practice?: boolean }): React.JS
     return () => {
       alive.current = false
       run.current++
+      stopGameMusic(uris.current)
       window.removeEventListener('keydown', onKey)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,10 +80,11 @@ export function LineGame({ practice = false }: { practice?: boolean }): React.JS
     const list = await (practice ? practiceLineRounds() : todayRounds()).catch(() => [])
     if (!alive.current) return
     if (list.length < 2) {
-      setError('Couldn’t find enough of your songs with timed lyrics. Play some more music and try again.')
+      setError('Couldn’t find enough songs with timed lyrics. Try again in a minute.')
       return setPhase('error')
     }
     setRounds(list)
+    uris.current = list.map((x) => x.track.uri)
     // it counts as today's game from the first line on, even if it's left halfway
     if (!practice) recordToday({ game: 'line', score: 0, max: list.reduce((a, x) => a + x.hidden.length * 100, 0), rounds: 0 })
     void playRound(list[0])
@@ -145,7 +153,7 @@ export function LineGame({ practice = false }: { practice?: boolean }): React.JS
   function next(): void {
     if (n + 1 >= rounds.length) {
       run.current++
-      if (!usePlayer.getState().paused) void togglePlay()
+      stopGameMusic()
       setPhase('done')
       return
     }
@@ -177,7 +185,7 @@ export function LineGame({ practice = false }: { practice?: boolean }): React.JS
           {phase === 'finding' && (
             <motion.div key="finding" className="ftl__center" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <span className="ftl__spinner" aria-hidden="true" />
-              <p className="ftl__hint">Picking lines from your most played songs</p>
+              <p className="ftl__hint">Picking lines from the artists you listen to</p>
             </motion.div>
           )}
           {phase === 'error' && (

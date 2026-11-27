@@ -271,6 +271,13 @@ export const SortIcon = (p: P) => (
     <path d="M14 6h7M14 11h5M14 16h3" />
   </Svg>
 )
+/** One arrow up, one down: which of two is higher (Head to Head). */
+export const VersusIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 20V5M3.5 8.5 7 5l3.5 3.5" />
+    <path d="M17 4v15M13.5 15.5 17 19l3.5-3.5" />
+  </Svg>
+)
 export const ImageIcon = (p: P) => (
   <Svg {...p}>
     <rect x="3.5" y="4.5" width="17" height="15" rx="3" />

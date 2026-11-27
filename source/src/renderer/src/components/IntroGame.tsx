@@ -1,6 +1,6 @@
-// Name the Intro, a daily game in the way of Heardle: one of your own songs plays from its very
-// first second, and you name it. Each skip or wrong guess opens a longer piece (1, 2, 4, 7, 11,
-// then 16 seconds), six tries in all; the sooner you get it, the more points. Three songs a day.
+// Name the Intro, a daily game in the way of Heardle: a song by an artist you listen to plays from its very
+// first second, and you name it. Each skip or wrong guess opens a longer piece (0.75, 1.25, 2,
+// 3, 5, then 8 seconds), six tries in all; the sooner you get it, the more points. Five songs a day.
 // While a song is still a mystery, Discord, Windows and the mini player only say "A mystery
 // song". Pulse plays the pieces itself when it is the player (pausing and seeking cost nothing
 // then); on another device a play is one request and stopping one more.
@@ -22,15 +22,15 @@ import {
   useDailyGame,
   type PoolTrack
 } from '@/lib/dailyGame'
-import { DoneView, GameTop, PracticeDone, GuessBox, Marks, Tries, wait, type GuessOption, type Try } from './GameParts'
+import { DoneView, GameTop, PracticeDone, GuessBox, Marks, Tries, stopGameMusic, wait, type GuessOption, type Try } from './GameParts'
 import { PlayIcon } from './Icons'
 
 /** How much of the song each try opens, like Heardle. */
-const LADDER = [1000, 2000, 4000, 7000, 11000, 16000]
+const LADDER = [750, 1250, 2000, 3000, 5000, 8000]
 const POINTS = [100, 80, 60, 40, 25, 10]
 const FULL = LADDER[LADDER.length - 1]
 /** bars of the drawn wave, four to a second */
-const BARS = 64
+const BARS = (FULL / 1000) * 4
 
 type Phase = 'finding' | 'round' | 'reveal' | 'done' | 'error'
 
@@ -50,7 +50,7 @@ function waveOf(id: string): number[] {
   return out
 }
 
-const fmt = (ms: number): string => `${Math.round(ms / 1000)} s`
+const fmt = (ms: number): string => `${+(ms / 1000).toFixed(2)} s`
 
 export function IntroGame({ practice = false }: { practice?: boolean }): React.JSX.Element {
   const [phase, setPhase] = useState<Phase>('finding')
@@ -71,6 +71,8 @@ export function IntroGame({ practice = false }: { practice?: boolean }): React.J
   /** the song now in the player for this game, so a replay only seeks back */
   const loaded = useRef<string | null>(null)
   const input = useRef<HTMLInputElement | null>(null)
+  /** this game's songs, so closing it stops only them */
+  const uris = useRef<string[]>([])
   const likedCount = useLikedIndex((s) => s.index?.items.length ?? 0)
 
   const r = rounds[n]
@@ -96,6 +98,7 @@ export function IntroGame({ practice = false }: { practice?: boolean }): React.J
       alive.current = false
       run.current++
       hideSong(false, owner.current)
+      stopGameMusic(uris.current)
       window.removeEventListener('keydown', onKey)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -108,11 +111,13 @@ export function IntroGame({ practice = false }: { practice?: boolean }): React.J
     const [list, all] = await Promise.all([introRounds(practice ? practiceSeed() : undefined).catch(() => []), todayPool().catch(() => [])])
     if (!alive.current) return
     if (list.length < 2) {
-      setError('Couldn’t read your most played songs right now. Try again in a minute.')
+      setError('Couldn’t load today’s songs right now. Try again in a minute.')
       return setPhase('error')
     }
     setRounds(list)
-    setPool(all)
+    // the answers are always among the guesses
+    setPool([...list, ...all])
+    uris.current = list.map((t) => t.uri)
     // it counts as today's game from the first song on, even if it's left halfway
     if (!practice) recordToday({ game: 'intro', score: 0, max: list.length * POINTS[0], rounds: 0, marks: [] })
     hideSong(true, owner.current)
@@ -221,7 +226,9 @@ export function IntroGame({ practice = false }: { practice?: boolean }): React.J
 
   function next(): void {
     if (n + 1 >= rounds.length) {
-      // the last answer keeps playing
+      // the game is over, so is its music
+      run.current++
+      stopGameMusic()
       setPhase('done')
       return
     }
@@ -255,7 +262,7 @@ export function IntroGame({ practice = false }: { practice?: boolean }): React.J
           {phase === 'finding' && (
             <motion.div key="finding" className="ftl__center" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <span className="ftl__spinner" aria-hidden="true" />
-              <p className="ftl__hint">Picking three of your most played songs</p>
+              <p className="ftl__hint">Picking five songs from the artists you listen to</p>
             </motion.div>
           )}
           {phase === 'error' && (
@@ -272,7 +279,8 @@ export function IntroGame({ practice = false }: { practice?: boolean }): React.J
                 {phase === 'reveal' ? (
                   <motion.img
                     className="intro__cover"
-                    src={r.image ?? ''}
+                    // a song whose cover couldn't be read shows an empty square
+                    src={r.image ?? 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}
                     alt=""
                     initial={{ scale: 0.6, opacity: 0, rotate: -6 }}
                     animate={{ scale: 1, opacity: 1, rotate: 0 }}
@@ -327,7 +335,7 @@ export function IntroGame({ practice = false }: { practice?: boolean }): React.J
               <div className="intro__times">
                 <span>0 s</span>
                 <span>{phase === 'reveal' ? '' : `${fmt(open)} open`}</span>
-                <span>16 s</span>
+                <span>{fmt(FULL)}</span>
               </div>
 
               {phase === 'round' ? (

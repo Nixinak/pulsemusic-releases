@@ -1,6 +1,6 @@
-// Pixel Cover, a daily game: an album cover from your own music starts as a 4 by 4 grid of big
-// pixels and gets sharper with each skip or wrong guess (6, 10, 16, 28, then 48 across). Name
-// the album; the sooner, the more points. Three covers a day. It plays nothing and asks Spotify
+// Pixel Cover, a daily game: an album cover by an artist you listen to starts as a 2 by 2 grid of big
+// pixels and gets sharper with each skip or wrong guess (4, 6, 9, 14, then 22 across), in grey
+// for the first three tries. Name the album; the sooner, the more points. Five covers a day. It plays nothing and asks Spotify
 // for nothing beyond the day's song list.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -23,14 +23,16 @@ import { DoneView, GameTop, PracticeDone, GuessBox, Marks, Tries, type GuessOpti
 import { PlayIcon } from './Icons'
 
 /** Pixels across for each try. */
-const GRID = [4, 6, 10, 16, 28, 48]
+const GRID = [2, 4, 6, 9, 14, 22]
+/** the first tries are in grey, so the colours don't give it away */
+const GREY_TRIES = 3
 const POINTS = [100, 80, 60, 40, 25, 10]
 
 type Phase = 'finding' | 'round' | 'reveal' | 'done' | 'error'
 
 /** The cover drawn at a few pixels across and shown big, each pixel sharp. Shrunk in halves so
  *  each big pixel is the true average of its part of the cover. */
-function Pixels({ src, grid }: { src: string; grid: number }): React.JSX.Element {
+function Pixels({ src, grid, grey }: { src: string; grid: number; grey?: boolean }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement | null>(null)
   useEffect(() => {
     let off = false
@@ -59,7 +61,7 @@ function Pixels({ src, grid }: { src: string; grid: number }): React.JSX.Element
       off = true
     }
   }, [src, grid])
-  return <canvas ref={ref} className="pcover__px" width={grid} height={grid} />
+  return <canvas ref={ref} className={`pcover__px ${grey ? 'is-grey' : ''}`} width={grid} height={grid} />
 }
 
 export function CoverGame({ practice = false }: { practice?: boolean }): React.JSX.Element {
@@ -107,11 +109,12 @@ export function CoverGame({ practice = false }: { practice?: boolean }): React.J
     const [list, all] = await Promise.all([coverRounds(practice ? practiceSeed() : undefined).catch(() => []), todayPool().catch(() => [])])
     if (!alive.current) return
     if (list.length < 2) {
-      setError('Couldn’t read your most played songs right now. Try again in a minute.')
+      setError('Couldn’t load today’s songs right now. Try again in a minute.')
       return setPhase('error')
     }
     setRounds(list)
-    setPool(all)
+    // the answers are always among the guesses
+    setPool([...list, ...all])
     if (!practice) recordToday({ game: 'cover', score: 0, max: list.length * POINTS[0], rounds: 0, marks: [] })
     setPhase('round')
     window.setTimeout(() => input.current?.focus(), 80)
@@ -171,7 +174,7 @@ export function CoverGame({ practice = false }: { practice?: boolean }): React.J
           {phase === 'finding' && (
             <motion.div key="finding" className="ftl__center" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <span className="ftl__spinner" aria-hidden="true" />
-              <p className="ftl__hint">Picking three covers from your music</p>
+              <p className="ftl__hint">Picking five covers from the artists you listen to</p>
             </motion.div>
           )}
           {phase === 'error' && (
@@ -205,7 +208,7 @@ export function CoverGame({ practice = false }: { practice?: boolean }): React.J
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.45 }}
                     >
-                      <Pixels src={r.image ?? ''} grid={GRID[step]} />
+                      <Pixels src={r.image ?? ''} grid={GRID[step]} grey={step < GREY_TRIES} />
                     </motion.div>
                   )}
                 </AnimatePresence>

@@ -260,6 +260,8 @@ function GameBanner(): React.JSX.Element {
   const done = !!s.today
   const game = todayGame()
   const pct = done ? Math.round((s.today!.score / Math.max(1, s.today!.max)) * 100) : 0
+  const duels = s.today?.marks?.[0] ?? ''
+  const detail = game === 'line' ? `, ${pct}% of the words` : game === 'duel' ? `, ${duels.split('h').length - 1} of ${duels.length} right` : ''
   return (
     <button className={`daily ${done ? 'is-done' : ''}`} onClick={openDailyGame}>
       <span className="daily__streak" aria-label={`${s.streak} days in a row`}>
@@ -273,9 +275,9 @@ function GameBanner(): React.JSX.Element {
         <b>{GAMES[game].name}</b>
         <span>
           {done
-            ? `Today: ${s.today!.score.toLocaleString()} points${game === 'line' ? `, ${pct}% of the words` : ''}. Tomorrow: ${GAMES[tomorrowGame()].name}.`
+            ? `Today: ${s.today!.score.toLocaleString()} points${detail}. Tomorrow: ${GAMES[tomorrowGame()].name}.`
             : s.streak
-              ? `Keep your streak going: ${GAMES[game].short}, all from your own music.`
+              ? `Keep your streak going: ${GAMES[game].short}, all from the artists you listen to.`
               : `${GAMES[game].blurb} Once a day.`}
         </span>
       </span>

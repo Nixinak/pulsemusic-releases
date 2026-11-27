@@ -3,14 +3,26 @@
 import { useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { useApp } from '@/lib/store'
-import { GAMES, closeDailyGame, openPractice, plainWord as plain, statsOf, tomorrowGame, useDailyGame, type GameId } from '@/lib/dailyGame'
-import { CloseIcon, HeadphonesIcon, ImageIcon, MicIcon } from './Icons'
+import { togglePlay, usePlayer } from '@/lib/player'
+import { GAMES, ORDER, closeDailyGame, looseWord, openPractice, plainWord as plain, statsOf, tomorrowGame, useDailyGame, type GameId } from '@/lib/dailyGame'
+import { CloseIcon, HeadphonesIcon, ImageIcon, MicIcon, VersusIcon } from './Icons'
 
 export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+
+/** Stops the music when a game is over. With `uris`, only if one of the game's own songs is
+ *  playing (closing the game leaves music you started yourself alone); without, whatever plays
+ *  (at the end of a game it's the game's song, or what Spotify put on after it). */
+export function stopGameMusic(uris?: string[]): void {
+  const s = usePlayer.getState()
+  if (s.paused || !s.track) return
+  if (uris && !uris.includes(s.track.uri)) return
+  void togglePlay()
+}
 
 export function GameIcon({ game, size = 18 }: { game: GameId; size?: number }): React.JSX.Element {
   if (game === 'intro') return <HeadphonesIcon size={size} />
   if (game === 'cover') return <ImageIcon size={size} />
+  if (game === 'duel') return <VersusIcon size={size} />
   return <MicIcon size={size} />
 }
 
@@ -71,6 +83,9 @@ export function Marks({ marks, of = 6 }: { marks: string; of?: number }): React.
 
 const SQUARE: Record<string, string> = { h: '🟩', x: '🟥', s: '⬛' }
 
+/** How many squares a row of marks has: six tries a round, or in Head to Head one a duel. */
+const marksOf = (game: GameId, m: string): number => (game === 'duel' ? Math.max(1, m.length) : 6)
+
 /** Today's result, the streak and when the next game opens. */
 export function DoneView({ fallbackScore = 0, fallbackMax = 1 }: { fallbackScore?: number; fallbackMax?: number }): React.JSX.Element {
   const toast = useApp((s) => s.toast)
@@ -83,7 +98,7 @@ export function DoneView({ fallbackScore = 0, fallbackMax = 1 }: { fallbackScore
   const next = tomorrowGame()
   const share = (): void => {
     const lines = [`${GAMES[game].name} on Pulse Music: ${score.toLocaleString()} points, ${stats.streak} ${stats.streak === 1 ? 'day' : 'days'} in a row.`]
-    for (const m of today?.marks ?? []) lines.push(Array.from({ length: 6 }, (_, i) => SQUARE[m[i]] ?? '⬜').join(''))
+    for (const m of today?.marks ?? []) lines.push(Array.from({ length: marksOf(game, m) }, (_, i) => SQUARE[m[i]] ?? '⬜').join(''))
     void navigator.clipboard.writeText(lines.join('\n')).then(() => toast('Copied, send it to someone'))
   }
   return (
@@ -93,7 +108,7 @@ export function DoneView({ fallbackScore = 0, fallbackMax = 1 }: { fallbackScore
       {today?.marks?.length ? (
         <div className="gmarks__list">
           {today.marks.map((m, i) => (
-            <Marks key={i} marks={m} />
+            <Marks key={i} marks={m} of={marksOf(game, m)} />
           ))}
         </div>
       ) : (
@@ -125,7 +140,7 @@ export function DoneView({ fallbackScore = 0, fallbackMax = 1 }: { fallbackScore
 
 /** Practice any of the games, as often as you like. Shown once today's game is played. */
 export function PracticePicker({ again }: { again?: GameId }): React.JSX.Element {
-  const order: GameId[] = again ? [again, ...(['line', 'intro', 'cover'] as GameId[]).filter((g) => g !== again)] : ['line', 'intro', 'cover']
+  const order: GameId[] = again ? [again, ...ORDER.filter((g) => g !== again)] : ORDER
   return (
     <section className="gpractice" aria-label="Practice">
       <h3>{again ? 'Another round?' : 'Practice'}</h3>
@@ -154,7 +169,7 @@ export function PracticeDone({ game, score, max, marks }: { game: GameId; score:
       {marks?.length ? (
         <div className="gmarks__list">
           {marks.map((m, i) => (
-            <Marks key={i} marks={m} />
+            <Marks key={i} marks={m} of={marksOf(game, m)} />
           ))}
         </div>
       ) : (
@@ -195,11 +210,23 @@ export function GuessBox({
   const [at, setAt] = useState(0)
   const own = useRef<HTMLInputElement | null>(null)
   const ref = inputRef ?? own
-  const indexed = useMemo(() => options.map((o) => ({ o, title: plain(o.title), all: plain(`${o.title} ${o.sub}`) })), [options])
+  // each option also in its spoken spelling, so "cejtim" finds "Cítím"
+  const indexed = useMemo(
+    () =>
+      options.map((o) => ({
+        o,
+        title: plain(o.title),
+        all: plain(`${o.title} ${o.sub}`),
+        loose: `${o.title} ${o.sub}`.split(/\s+/).map(looseWord).join(' ')
+      })),
+    [options]
+  )
   const found = useMemo(() => {
-    const words = q.trim().split(/\s+/).map(plain).filter(Boolean)
+    const raw = q.trim().split(/\s+/).filter(Boolean)
+    const words = raw.map(plain).filter(Boolean)
     if (!words.length) return []
-    const hit = indexed.filter((x) => words.every((w) => x.all.includes(w)))
+    const loose = raw.map(looseWord).filter(Boolean)
+    const hit = indexed.filter((x) => words.every((w) => x.all.includes(w)) || loose.every((w) => x.loose.includes(w)))
     // titles that start with what you typed come first
     hit.sort((a, b) => Number(b.title.startsWith(words[0])) - Number(a.title.startsWith(words[0])))
     return hit.slice(0, 6).map((x) => x.o)
