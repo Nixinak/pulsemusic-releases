@@ -42,6 +42,9 @@ export interface Settings {
   /** The app's look: 'matte' (solid panels, poster titles; the default since 1.8.2) or 'glass'
    *  (the liquid glass look from before, kept one click away). */
   look?: 'matte' | 'glass'
+  /** The daily games' songs: 'all' (today's charts and your own music, the default) or 'mine'
+   *  (only your own music). Head to Head always uses your own. */
+  gameSongs?: 'all' | 'mine'
   /** Compact shrinks rows, covers and spacing. */
   density: 'comfortable' | 'compact'
   /** AI DJ: which model answers, how it speaks and in which language. */

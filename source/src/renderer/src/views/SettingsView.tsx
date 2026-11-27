@@ -669,35 +669,54 @@ export function SettingsView({ onSignOut }: { onSignOut: () => void }): React.JS
       </>
     ),
     playback: (
-      <section className="sgroup">
-        <h2>Playback</h2>
-        <Row title="Autoplay" hint="When a song, album or playlist ends with nothing after it, keep playing similar songs.">
-          <Toggle label="Autoplay" on={settings.autoplay !== false} onChange={(autoplay) => void update({ autoplay })} />
-        </Row>
-        <Row title="Song transitions" hint="Fades one song into the next and shows both covers while it happens. Off by default.">
-          <Toggle label="Song transitions" on={settings.crossfade} onChange={(crossfade) => void update({ crossfade })} />
-        </Row>
-        <Row
-          title="Transition length"
-          hint="Spotify plays one song at a time, so the end of a song fades out as the next fades in. The sound fades only when Pulse Music itself is playing."
-        >
-          <Segmented<string>
-            id="fade"
-            value={[0, 3, 6, 9, 12].includes(settings.fadeSeconds) ? String(settings.fadeSeconds) : '0'}
-            onChange={(v) => void update({ fadeSeconds: Number(v) })}
-            options={[
-              { value: '0', label: 'Auto' },
-              { value: '3', label: '3 s' },
-              { value: '6', label: '6 s' },
-              { value: '9', label: '9 s' },
-              { value: '12', label: '12 s' }
-            ]}
-          />
-        </Row>
-        <Row title="Player" hint={sdkError ?? (sdkReady ? 'Ready. Pulse Music shows up as a device in Spotify Connect.' : 'Starting…')}>
-          <span className={`status-dot ${sdkError ? 'is-bad' : sdkReady ? 'is-ok' : ''}`} />
-        </Row>
-      </section>
+      <>
+        <section className="sgroup">
+          <h2>Playback</h2>
+          <Row title="Autoplay" hint="When a song, album or playlist ends with nothing after it, keep playing similar songs.">
+            <Toggle label="Autoplay" on={settings.autoplay !== false} onChange={(autoplay) => void update({ autoplay })} />
+          </Row>
+          <Row title="Song transitions" hint="Fades one song into the next and shows both covers while it happens. Off by default.">
+            <Toggle label="Song transitions" on={settings.crossfade} onChange={(crossfade) => void update({ crossfade })} />
+          </Row>
+          <Row
+            title="Transition length"
+            hint="Spotify plays one song at a time, so the end of a song fades out as the next fades in. The sound fades only when Pulse Music itself is playing."
+          >
+            <Segmented<string>
+              id="fade"
+              value={[0, 3, 6, 9, 12].includes(settings.fadeSeconds) ? String(settings.fadeSeconds) : '0'}
+              onChange={(v) => void update({ fadeSeconds: Number(v) })}
+              options={[
+                { value: '0', label: 'Auto' },
+                { value: '3', label: '3 s' },
+                { value: '6', label: '6 s' },
+                { value: '9', label: '9 s' },
+                { value: '12', label: '12 s' }
+              ]}
+            />
+          </Row>
+          <Row title="Player" hint={sdkError ?? (sdkReady ? 'Ready. Pulse Music shows up as a device in Spotify Connect.' : 'Starting…')}>
+            <span className={`status-dot ${sdkError ? 'is-bad' : sdkReady ? 'is-ok' : ''}`} />
+          </Row>
+        </section>
+        <section className="sgroup">
+          <h2>Daily games</h2>
+          <Row
+            title="Songs"
+            hint="Charts and yours: three rounds from today’s top 10, worldwide and in your country, two from your own music. Only yours: every round from what you listen to. Head to Head always uses your own music."
+          >
+            <Segmented<'all' | 'mine'>
+              id="game-songs"
+              value={settings.gameSongs ?? 'all'}
+              onChange={(gameSongs) => void update({ gameSongs })}
+              options={[
+                { value: 'all', label: 'Charts and yours' },
+                { value: 'mine', label: 'Only yours' }
+              ]}
+            />
+          </Row>
+        </section>
+      </>
     ),
     nowplaying: (
       <section className="sgroup">

@@ -4,7 +4,20 @@ import { useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { useApp } from '@/lib/store'
 import { togglePlay, usePlayer } from '@/lib/player'
-import { GAMES, ORDER, closeDailyGame, looseWord, openPractice, plainWord as plain, statsOf, tomorrowGame, useDailyGame, type GameId } from '@/lib/dailyGame'
+import {
+  GAMES,
+  ORDER,
+  closeDailyGame,
+  looseWord,
+  openPractice,
+  plainWord as plain,
+  setGameSongs,
+  statsOf,
+  tomorrowGame,
+  useDailyGame,
+  type GameId,
+  type GameSongs
+} from '@/lib/dailyGame'
 import { CloseIcon, HeadphonesIcon, ImageIcon, MicIcon, VersusIcon } from './Icons'
 
 export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
@@ -145,6 +158,7 @@ export function PracticePicker({ again }: { again?: GameId }): React.JSX.Element
     <section className="gpractice" aria-label="Practice">
       <h3>{again ? 'Another round?' : 'Practice'}</h3>
       <p>New songs every time. It doesn’t count towards your streak or your stats.</p>
+      <SongsSwitch />
       <div className="gpractice__list">
         {order.map((g) => (
           <button key={g} className={`gpractice__game ${g === again ? 'is-again' : ''}`} onClick={() => openPractice(g)}>
@@ -157,6 +171,31 @@ export function PracticePicker({ again }: { again?: GameId }): React.JSX.Element
         ))}
       </div>
     </section>
+  )
+}
+
+/** Which songs the games take: today's charts and yours, or only yours (the same choice as in
+ *  Settings → Playback → Daily games). */
+export function SongsSwitch(): React.JSX.Element {
+  const value = useApp((s) => (s.settings.gameSongs === 'mine' ? 'mine' : 'all'))
+  const options: { value: GameSongs; label: string }[] = [
+    { value: 'all', label: 'Charts and yours' },
+    { value: 'mine', label: 'Only yours' }
+  ]
+  return (
+    <div className="gsongs" role="radiogroup" aria-label="Songs">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="radio"
+          aria-checked={value === o.value}
+          className={value === o.value ? 'is-on' : ''}
+          onClick={() => void setGameSongs(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

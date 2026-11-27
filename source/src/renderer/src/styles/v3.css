@@ -9741,3 +9741,38 @@ html.np-idle * {
 .gpractice__game.is-again small {
   color: rgba(8, 20, 13, 0.7);
 }
+
+/* ---------- Daily games: which songs (practice screen) ---------- */
+.gsongs {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.gsongs button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.gsongs button:hover {
+  color: #fff;
+}
+.gsongs button.is-on {
+  background: #fff;
+  color: #08080a;
+}
+.gsongs button:focus-visible {
+  outline: 3px solid #43e08a;
+  outline-offset: 2px;
+}
