@@ -359,7 +359,8 @@ export function CommandPalette(): React.JSX.Element {
         .then((r) => alive && setRemote(remoteItems(r, close)))
         .catch(() => alive && setRemote([]))
         .finally(() => alive && setLoading(false))
-    }, 220)
+      // after a short pause in typing, so a word costs one search, not one a letter
+    }, 350)
     return () => {
       alive = false
       clearTimeout(t)
@@ -405,9 +406,13 @@ export function CommandPalette(): React.JSX.Element {
       ]
     }
     const top = local.slice(0, 12)
-    // Songs first when the query looks like music, app items first otherwise.
+    // Songs first when the query looks like music, app items first otherwise. Even then, the
+    // app items that match a whole word of their name ("daily" in "Play today's daily game")
+    // come first, so they aren't buried under every song with that word.
     const appFirst = top.length > 0 && score(top[0], query) >= 6
-    return appFirst ? [...top, ...remote] : [...remote, ...top]
+    if (appFirst) return [...top, ...remote]
+    const strong = top.filter((it) => score(it, query) >= 4).slice(0, 2)
+    return [...strong, ...remote, ...top.filter((it) => !strong.includes(it))]
   }, [q, staticItems, remote, hasTrack])
 
   useEffect(() => {

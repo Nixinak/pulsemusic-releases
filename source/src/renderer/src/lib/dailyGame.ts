@@ -313,6 +313,8 @@ export interface PoolTrack {
   artistIds?: string[]
   /** Spotify's all-time play count (the artists' big songs have one) */
   plays?: number
+  /** Spotify's 0 to 100 score of how much it's played lately (your own most played have one) */
+  popularity?: number
   /** a chart song: which chart and where on it */
   chart?: 'world' | 'country'
   rank?: number
@@ -330,7 +332,8 @@ const slimTrack = (t: import('./types').STrack): PoolTrack => ({
   album: { id: t.album?.id ?? '', uri: t.album?.uri ?? '', name: t.album?.name ?? '' },
   image: sp.pickImage(t.album?.images, 640),
   durationMs: t.duration_ms,
-  albumType: t.album?.album_type
+  albumType: t.album?.album_type,
+  popularity: t.popularity
 })
 const pageTrack = (t: PageTrack): PoolTrack => ({
   id: t.id,
@@ -355,31 +358,47 @@ const OWN_SONGS = 25
  *  a week). Today's list waits this long for them, then goes with what's there. */
 const HIT_WAIT = 12_000
 
-/** The artists' biggest songs, from their public Spotify pages, as many as load in time. */
-async function artistHits(ids: string[]): Promise<PoolTrack[]> {
+/** The artists' biggest songs, from their public Spotify pages: `now` holds what loaded within
+ *  the wait, `all` the whole lot once every page is in (the loads go on after the wait, and the
+ *  pages are kept for a week). */
+async function artistHits(ids: string[]): Promise<{ now: PoolTrack[]; all: Promise<PoolTrack[]> }> {
   const pages: PageTrack[][] = []
-  // the loads go on after the wait, so the pages are saved for the days to come
+  const toPool = (): PoolTrack[] =>
+    pages
+      .flat()
+      .filter((t) => t.id && t.uri && t.durationMs)
+      .map(pageTrack)
   const all = (async () => {
     for (const id of ids) {
       const page = await window.pulse?.artistPage?.(id).catch(() => null)
       pages.push((page?.topTracks ?? []).slice(0, HITS_EACH))
     }
+    return toPool()
   })()
   await Promise.race([all, new Promise((r) => setTimeout(r, HIT_WAIT))])
-  return pages
-    .flat()
-    .filter((t) => t.id && t.uri && t.durationMs)
-    .map(pageTrack)
+  return { now: toPool(), all }
 }
 
 let owning: Promise<PoolTrack[]> | null = null
+/** Today's own list once every artist page has loaded (or failed), while that's under way. */
+let owningAll: Promise<PoolTrack[]> | null = null
+const saveOwn = (day: string, tracks: PoolTrack[], complete: boolean): void => {
+  if (tracks.length < 8) return
+  try {
+    localStorage.setItem(POOL_KEY, JSON.stringify({ day, tracks, complete }))
+  } catch {
+    /* storage unavailable */
+  }
+}
 /** Your side of today's songs, read once a day: your own most played (last weeks first) and
- *  the biggest songs of artists you play. */
+ *  the biggest songs of artists you play. It answers after a short wait for the artists' pages
+ *  and fills in the rest when they've all loaded; a list saved before that (Pulse closed
+ *  halfway) is read again next time. */
 export function ownPool(): Promise<PoolTrack[]> {
   const today = dayKey()
   try {
-    const saved = JSON.parse(localStorage.getItem(POOL_KEY) ?? 'null') as { day: string; tracks: PoolTrack[] } | null
-    if (saved?.day === today && saved.tracks.length >= 8) return Promise.resolve(saved.tracks)
+    const saved = JSON.parse(localStorage.getItem(POOL_KEY) ?? 'null') as { day: string; tracks: PoolTrack[]; complete?: boolean } | null
+    if (saved?.day === today && saved.tracks.length >= 8 && (saved.complete || owningAll)) return Promise.resolve(saved.tracks)
   } catch {
     /* read again below */
   }
@@ -391,18 +410,29 @@ export function ownPool(): Promise<PoolTrack[]> {
     // the artists you play, most played first; today's handful picked from the first thirty
     const artists = [...new Set(own.flatMap((t) => t.artistIds ?? []).filter(Boolean))].slice(0, 30)
     const hits = await artistHits(shuffled(artists, seeded(`${today}-artists`)).slice(0, HIT_ARTISTS))
-    const tracks = [...own.slice(0, OWN_SONGS), ...hits].filter((t, i, l) => l.findIndex((x) => x.id === t.id) === i)
-    if (tracks.length >= 8)
-      try {
-        localStorage.setItem(POOL_KEY, JSON.stringify({ day: today, tracks }))
-      } catch {
-        /* storage unavailable */
-      }
+    const join = (list: PoolTrack[]): PoolTrack[] => [...own.slice(0, OWN_SONGS), ...list].filter((t, i, l) => l.findIndex((x) => x.id === t.id) === i)
+    const tracks = join(hits.now)
+    saveOwn(today, tracks, false)
+    owningAll = hits.all
+      .then((full) => {
+        const done = join(full)
+        saveOwn(today, done, true)
+        return done
+      })
+      .catch(() => tracks)
+      .finally(() => {
+        owningAll = null
+      })
     return tracks
   })().finally(() => {
     owning = null
   })
   return owning
+}
+/** Your own list with every artist page in (waits for the ones still loading). */
+async function ownPoolComplete(): Promise<PoolTrack[]> {
+  const now = await ownPool()
+  return owningAll ? owningAll : now
 }
 
 /* ---------- the charts ---------- */
@@ -738,16 +768,22 @@ export function coverRounds(seed?: string): Promise<PoolTrack[]> {
   )
 }
 
-/** Head to Head: two songs a duel, each with Spotify's play count, the same all day, always
- *  from your own music (the biggest songs of artists you play and your own most played). The
- *  first duels are far apart (one has several times the plays), the last ones close. Every song
- *  is by a different artist while there are enough; then an artist may come back in another
- *  duel, so there are always five. */
+/** Head to Head: two songs a duel, the same all day, always from your own music (the biggest
+ *  songs of artists you play and your own most played). You pick the one with more plays on
+ *  Spotify, as the artists' pages show them; when those pages can't be read, the one Spotify
+ *  rates more popular (its 0 to 100 score of how much a song is played lately) instead, so the
+ *  game always comes. The first duels are far apart, the last ones close. Every song is by a
+ *  different artist while there are enough; then an artist may come back in another duel. */
 export interface Duel {
   a: PoolTrack
   b: PoolTrack
+  /** what the duel compares (duels saved before this compared plays) */
+  by?: 'plays' | 'popularity'
 }
-/** how many times the bigger song's plays may be the smaller's, from the first duel to the last */
+/** The number a duel compares. */
+export const duelValue = (d: Duel, t: PoolTrack): number => ((d.by ?? 'plays') === 'plays' ? (t.plays ?? 0) : (t.popularity ?? 0))
+/** From the first duel to the last, how far apart the two songs are: by plays, how many times
+ *  the bigger one's are the smaller one's; by popularity, how many points apart they are. */
 const RATIOS: [number, number][] = [
   [2.5, Infinity],
   [1.7, 3],
@@ -755,7 +791,16 @@ const RATIOS: [number, number][] = [
   [1.15, 1.5],
   [1, 1.2]
 ]
+const POINT_GAPS: [number, number][] = [
+  [25, 100],
+  [15, 30],
+  [9, 18],
+  [4, 10],
+  [1, 5]
+]
 export const DUEL_ROUNDS = RATIOS.length
+/** How long a duel waits for the artists' pages still loading before it goes by popularity. */
+const PLAYS_WAIT = 25_000
 export function duelRounds(seed?: string): Promise<Duel[]> {
   const daily = !seed
   return dayPicks(
@@ -763,15 +808,25 @@ export function duelRounds(seed?: string): Promise<Duel[]> {
     daily,
     async () => {
       const rnd = seeded(seed ?? `${dayKey()}-duel`)
+      const withPlays = (l: PoolTrack[]): PoolTrack[] => l.filter((t) => t.plays)
+      let own = await ownPool().catch(() => [] as PoolTrack[])
+      // a few play counts but not enough yet: wait for the artist pages still loading (none at
+      // all means the pages aren't loading right now, so it goes by popularity at once)
+      const some = withPlays(own).length
+      if (some > 0 && some < DUEL_ROUNDS * 2)
+        own = await Promise.race([ownPoolComplete().catch(() => own), new Promise<PoolTrack[]>((r) => setTimeout(() => r(own), PLAYS_WAIT))])
+      const by: 'plays' | 'popularity' = withPlays(own).length >= DUEL_ROUNDS * 2 ? 'plays' : 'popularity'
+      const value = (t: PoolTrack): number => (by === 'plays' ? (t.plays ?? 0) : (t.popularity ?? 0))
       const counted = shuffled(
-        (await ownPool().catch(() => [])).filter((t) => t.plays),
+        own.filter((t) => value(t) > 0),
         rnd
       )
       const out: Duel[] = []
       const used = (t: PoolTrack): boolean => out.some((d) => d.a.id === t.id || d.b.id === t.id)
       const inGame = (t: PoolTrack): boolean => out.some((d) => sameArtist(t.artists, d.a.artists) || sameArtist(t.artists, d.b.artists))
-      const ratio = (x: PoolTrack, y: PoolTrack): number => Math.max(x.plays!, y.plays!) / Math.max(1, Math.min(x.plays!, y.plays!))
-      for (const [lo, hi] of RATIOS) {
+      const gap = (x: PoolTrack, y: PoolTrack): number =>
+        by === 'plays' ? Math.max(value(x), value(y)) / Math.max(1, Math.min(value(x), value(y))) : Math.abs(value(x) - value(y))
+      for (const [lo, hi] of by === 'plays' ? RATIOS : POINT_GAPS) {
         let pair: [PoolTrack, PoolTrack] | null = null
         // new artists at the right distance, then new artists at any, then (only when the new
         // ones ran out) an artist again; never one artist against itself, never a tie
@@ -789,8 +844,8 @@ export function duelRounds(seed?: string): Promise<Duel[]> {
                 !used(t) &&
                 !(fresh && inGame(t)) &&
                 !sameArtist(t.artists, a.artists) &&
-                t.plays !== a.plays &&
-                (!close || (ratio(a, t) >= lo && ratio(a, t) <= hi))
+                value(t) !== value(a) &&
+                (!close || (gap(a, t) >= lo && gap(a, t) <= hi))
             )
             if (b) {
               pair = [a, b]
@@ -801,7 +856,7 @@ export function duelRounds(seed?: string): Promise<Duel[]> {
         }
         if (!pair) break
         // which side the bigger one is on is random too
-        out.push(rnd() < 0.5 ? { a: pair[0], b: pair[1] } : { a: pair[1], b: pair[0] })
+        out.push(rnd() < 0.5 ? { a: pair[0], b: pair[1], by } : { a: pair[1], b: pair[0], by })
       }
       return out
     },

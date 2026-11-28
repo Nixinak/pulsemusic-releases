@@ -49,6 +49,8 @@ export interface STrack {
   disc_number?: number
   is_local?: boolean
   is_playable?: boolean
+  /** Spotify's 0 to 100 score of how much a song is played lately */
+  popularity?: number
   type: 'track' | 'episode'
 }
 

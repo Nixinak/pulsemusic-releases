@@ -3,6 +3,8 @@
 import { useEffect, useMemo } from 'react'
 import { motion } from 'motion/react'
 import { useApp } from '@/lib/store'
+import { useProfile } from '@/lib/profile'
+import { pickImage } from '@/lib/spotify'
 import { useQuery } from '@/lib/useQuery'
 import { useFriends } from '@/lib/friends'
 import { knownPerson, prefetchUser, rememberPeople } from '@/lib/people'
@@ -62,6 +64,8 @@ export function FollowsView({ id, kind }: { id: string; kind: Kind }): React.JSX
   const head = useQuery(mine ? null : `spotify-user-quick:${id}`, () => window.pulse.people.spotifyUserQuick(id))
   const lists = useFollowLists(id, kind)
   const list = lists[kind]
+  // your own picture, as in the sidebar (the one set on your Pulse profile, else Spotify's)
+  const myAvatar = useProfile((s) => s.profile.avatar) ?? pickImage(me?.images, 64)
   const name = mine ? 'You' : (head.data?.name ?? knownPerson(id)?.name ?? id)
   useEffect(() => {
     if (list?.length) rememberPeople(list)
@@ -71,7 +75,7 @@ export function FollowsView({ id, kind }: { id: string; kind: Kind }): React.JSX
     <div className="follows">
       <header className="follows__head">
         <button className="follows__who" onClick={() => navigate(mine ? { name: 'profile' } : { name: 'user', id })}>
-          <Cover src={mine ? null : (head.data?.image ?? knownPerson(id)?.image ?? null)} round size={40} />
+          <Cover src={mine ? myAvatar : (head.data?.image ?? knownPerson(id)?.image ?? null)} round size={40} />
           <b>{name}</b>
         </button>
         <Glass radius={999} bezel={10} refraction={28} className="segmented">

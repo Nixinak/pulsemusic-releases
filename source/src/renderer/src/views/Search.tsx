@@ -92,7 +92,8 @@ export function Search(): React.JSX.Element {
         })
         .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)))
         .finally(() => alive && setLoading(false))
-    }, 250)
+      // after a short pause in typing, so a word costs one search, not one a letter
+    }, 350)
     return () => {
       alive = false
       clearTimeout(t)

@@ -1,10 +1,11 @@
 // Head to Head, a daily game: two songs by artists you listen to side by side, and you pick the
-// one with more plays on Spotify (all time, as the artist's page shows them). Read from the same
-// list as the other games, so it asks Spotify for nothing more and plays nothing. Five duels,
-// every song by a different artist: the first are far apart, the last close.
+// one with more plays on Spotify (all time, as the artist's page shows them), or, when those
+// pages can't be read, the one Spotify rates more popular. Read from the same list as the other
+// games, so it asks Spotify for nothing more and plays nothing. Five duels, every song by a
+// different artist while there are enough: the first are far apart, the last close.
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { closeDailyGame, duelRounds, practiceSeed, recordToday, statsOf, useDailyGame, type Duel } from '@/lib/dailyGame'
+import { closeDailyGame, duelRounds, duelValue, practiceSeed, recordToday, statsOf, useDailyGame, type Duel } from '@/lib/dailyGame'
 import { DoneView, GameTop, PracticeDone } from './GameParts'
 
 const POINTS = 100
@@ -28,7 +29,10 @@ export function DuelGame({ practice = false }: { practice?: boolean }): React.JS
   const alive = useRef(true)
 
   const d = rounds[n]
-  const better: Side | null = d ? ((d.a.plays ?? 0) > (d.b.plays ?? 0) ? 'a' : 'b') : null
+  const better: Side | null = d ? (duelValue(d, d.a) > duelValue(d, d.b) ? 'a' : 'b') : null
+  const byPlays = (d?.by ?? 'plays') === 'plays'
+  /** what a song's badge says when it's revealed */
+  const shown = (t: Duel['a']): string => (d && !byPlays ? String(duelValue(d, t)) : plays(t.plays))
   const max = rounds.length * POINTS
   const total = hits(marks) * POINTS
 
@@ -59,7 +63,7 @@ export function DuelGame({ practice = false }: { practice?: boolean }): React.JS
     const list = await duelRounds(practice ? practiceSeed() : undefined).catch(() => [])
     if (!alive.current) return
     if (list.length < 3) {
-      setError('Couldn’t load enough play counts right now. Try again in a minute.')
+      setError('Couldn’t read enough of your songs right now. Try again in a minute.')
       return setPhase('error')
     }
     setRounds(list)
@@ -122,10 +126,12 @@ export function DuelGame({ practice = false }: { practice?: boolean }): React.JS
           {d && (phase === 'round' || phase === 'reveal') && (
             <motion.div key={`duel-${n}`} className="duel" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}>
               <div className="duel__head">
-                <b>{phase === 'reveal' ? (right ? 'Right' : 'Not this one') : 'Which has more plays?'}</b>
+                <b>{phase === 'reveal' ? (right ? 'Right' : 'Not this one') : byPlays ? 'Which has more plays?' : 'Which is more popular on Spotify?'}</b>
                 <small>
                   {phase === 'reveal' && winner && loser
-                    ? `${plays(winner.plays)} plays against ${plays(loser.plays)} on Spotify`
+                    ? byPlays
+                      ? `${plays(winner.plays)} plays against ${plays(loser.plays)} on Spotify`
+                      : `Popularity ${shown(winner)} against ${shown(loser)}, out of 100 on Spotify`
                     : `Duel ${n + 1} of ${rounds.length}`}
                 </small>
               </div>
@@ -152,7 +158,7 @@ export function DuelGame({ practice = false }: { practice?: boolean }): React.JS
                                 animate={{ opacity: 1, scale: 1 }}
                                 transition={{ delay: 0.1 + i * 0.12, type: 'spring', stiffness: 460, damping: 24 }}
                               >
-                                {plays(t.plays)}
+                                {shown(t)}
                               </motion.span>
                             )}
                           </AnimatePresence>

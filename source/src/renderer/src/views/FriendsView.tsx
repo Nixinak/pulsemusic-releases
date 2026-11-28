@@ -4,6 +4,7 @@
 // follow back, and everyone you follow on Pulse. Two people who follow each other are friends.
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '@/lib/store'
+import { useQuery } from '@/lib/useQuery'
 import { listenWith, markFollowersSeen, stopListeningWith, useFriends, useListenWith, watchFriendsClosely } from '@/lib/friends'
 import { joinParty } from '@/lib/listenAlong'
 import { prefetchUser, pulseServerOn } from '@/lib/people'
@@ -258,6 +259,10 @@ export function FriendsView(): React.JSX.Element {
   const live = feed.filter((a) => a.now)
   const recent = feed.filter((a) => !a.now)
   const people = following.filter((u) => u.pulse !== false)
+  // the same counts as on your profile: Pulse and your public Spotify page, whichever is more
+  const pageQ = useQuery(me ? `spotify-user:${me.id}` : null, () => window.pulse.people.spotifyUser(me!.id))
+  const followerCount = Math.max(friends.length + incoming.length, pageQ.data?.followers ?? 0)
+  const followingCount = Math.max(following.length, pageQ.data?.following ?? 0)
 
   return (
     <div className="friends fz">
@@ -280,7 +285,7 @@ export function FriendsView(): React.JSX.Element {
           </p>
         </div>
         <div className="fz-top__row">
-          {me && loaded && server !== false && <FollowCounts id={me.id} followers={friends.length + incoming.length} following={following.length} />}
+          {me && loaded && server !== false && <FollowCounts id={me.id} followers={followerCount} following={followingCount} />}
           <button className="btn btn--accent" onClick={() => navigate({ name: 'search' })}>
             <SearchIcon size={16} /> Find people
           </button>
@@ -337,7 +342,7 @@ export function FriendsView(): React.JSX.Element {
           {people.length > 0 && (
             <section className="fz-section">
               <h2 className="fz-h">
-                People you follow <span className="shelf__count">{people.length}</span>
+                People you follow on Pulse <span className="shelf__count">{people.length}</span>
               </h2>
               <div className="fzp-row">
                 {people.map((u) => (

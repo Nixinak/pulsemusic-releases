@@ -256,7 +256,7 @@ let current: BrowserWindow | null = null
 
 /** One hidden window at a time, so opening several artists doesn't spawn several browsers. */
 function headerAndStats(id: string): Promise<{ header: PageArtist['header']; monthlyListeners: number | null; overview: Overview | null; source?: string }> {
-  // never let one stuck page hold up the next ones: give up after 20 s
+  // never let one stuck page hold up the next ones: give up after 30 s
   const run = chain.then(() =>
     Promise.race([
       scrape(id),
@@ -265,7 +265,7 @@ function headerAndStats(id: string): Promise<{ header: PageArtist['header']; mon
           // close the hidden page so the next artist can start
           if (current && !current.isDestroyed()) current.destroy()
           reject(new Error('the page took too long'))
-        }, 20_000)
+        }, 30_000)
       )
     ])
   )
@@ -344,7 +344,12 @@ async function scrape(id: string): Promise<{ header: PageArtist['header']; month
     console.warn('[artist page] could not watch the page data', e)
   }
   try {
-    await win.loadURL(`https://open.spotify.com/artist/${id}`, { userAgent: UA })
+    await win.loadURL(`https://open.spotify.com/artist/${id}`, { userAgent: UA }).catch((e: unknown) => {
+      // A page that moves itself on while loading (a language path, a redirect) ends the first
+      // load with ERR_ABORTED; what loads after it is still the artist's page, so read on.
+      if (!/ERR_ABORTED|\(-3\)/.test(String(e))) throw e
+      console.info(`[artist page] ${id}: the first load was replaced, reading the page that followed`)
+    })
     const read = `(() => {
       const bg = document.querySelector('[data-testid="background-image"]');
       const m = (bg && (bg.style.backgroundImage || '')).match(/url\\("?([^")]+)"?\\)/);
@@ -488,8 +493,10 @@ export function getArtistPage(id: string): Promise<PageArtist | null> {
         return { tracks: [] as PageTrack[], avatar: null }
       }),
       headerAndStats(id).catch((e) => {
-        console.warn('[artist page] header failed', e instanceof Error ? e.message : e)
-        return { header: null, monthlyListeners: null, overview: null, source: 'page failed to load' as string | undefined }
+        const why = (e instanceof Error ? e.message : String(e)).slice(0, 120)
+        console.warn('[artist page] header failed', why)
+        // the reason goes along, so the app's own console shows why the page didn't load
+        return { header: null, monthlyListeners: null, overview: null, source: `page failed to load (${why})` as string | undefined }
       })
     ])
     const ov = web.overview
