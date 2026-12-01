@@ -1,5 +1,6 @@
-## Pulse Music 1.9.6
+## Pulse Music 1.9.7
 
+- **Other people's playlists show each song's own cover**: before, every song had the playlist's picture. The covers are looked up once from Spotify's link previews (no Spotify requests) and kept on this computer, so they fill in from the top and are there at once next time.
 - **Head to Head always loads**: it no longer gets stuck on "Couldn't load enough play counts" for the whole day. Today's songs are filled in once the artists' pages have loaded, and when those pages can't be read, the game compares how popular the songs are on Spotify instead.
 - **Artist pages load more reliably**: a page that moves on while loading is read anyway, slow pages get a little longer, and when one still fails, the reason shows in the app's console.
 - **Command palette**: an action whose name matches what you typed (like "daily") comes first instead of below every song.

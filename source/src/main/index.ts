@@ -38,6 +38,7 @@ import {
   savedSpotifyUser,
   userFromHtml,
   getEmbedPlaylist,
+  trackCovers,
   getFriends,
   getPulseProfile,
   getSpotifyUser,
@@ -533,6 +534,9 @@ function registerIpc(): void {
   // link preview has the name and picture in well under a second
   ipcMain.handle('people:spotify-user-quick', (_e, id: unknown) => (sid(id) ? (savedSpotifyUser(sid(id)!) ?? userFromHtml(sid(id)!).catch(() => null)) : null))
   ipcMain.handle('people:embed-playlist', (_e, id: unknown) => (typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id) ? getEmbedPlaylist(id) : null))
+  ipcMain.handle('people:track-covers', (_e, ids: unknown) =>
+    Array.isArray(ids) ? trackCovers(ids.filter((x): x is string => typeof x === 'string' && /^[A-Za-z0-9]{10,40}$/.test(x))) : {}
+  )
   ipcMain.handle('people:server-on', () => pulseServerOn())
   ipcMain.handle('people:pulse-profile', (_e, id: unknown) => (sid(id) ? getPulseProfile(sid(id)!) : null))
   ipcMain.handle('people:pulse-lookup', (_e, ids: unknown) => (Array.isArray(ids) ? lookupPulse(ids.map(sid).filter((x): x is string => !!x)) : []))

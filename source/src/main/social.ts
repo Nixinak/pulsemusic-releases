@@ -542,6 +542,64 @@ export async function getEmbedPlaylist(id: string): Promise<EmbedPlaylist | null
   }
 }
 
+/* ---------- song covers ---------- */
+
+/** Song covers from Spotify's link previews (oEmbed, what other sites show for a Spotify link;
+ *  no Web API), for songs that came without one: the songs of other people's playlists, read
+ *  from the embed page, have names only. A song's cover never changes, so each is looked up
+ *  once and kept on this computer. */
+let covers: Record<string, string | null> | null = null
+let coversTimer: NodeJS.Timeout | null = null
+const coverStore = (): Record<string, string | null> => {
+  if (!covers) {
+    const saved = readStore('covers')
+    covers = saved && typeof saved === 'object' ? (saved as Record<string, string | null>) : {}
+  }
+  return covers
+}
+async function oembedCover(id: string): Promise<string | null | undefined> {
+  try {
+    const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/track/${id}`)}`, {
+      headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' },
+      signal: AbortSignal.timeout(8_000)
+    })
+    // a song that's gone has no cover; anything else (busy, offline) is tried again next time
+    if (res.status === 404 || res.status === 400) return null
+    if (!res.ok) return undefined
+    const j = (await res.json()) as { thumbnail_url?: unknown }
+    return typeof j.thumbnail_url === 'string' && /^https:\/\//.test(j.thumbnail_url) ? j.thumbnail_url : null
+  } catch {
+    return undefined
+  }
+}
+/** The covers of these songs (up to 60 a call), six looked up at a time. */
+export async function trackCovers(ids: string[]): Promise<Record<string, string | null>> {
+  const store = coverStore()
+  const want = [...new Set(ids)].slice(0, 60)
+  const missing = want.filter((id) => !(id in store))
+  for (let i = 0; i < missing.length; i += 6)
+    await Promise.all(
+      missing.slice(i, i + 6).map(async (id) => {
+        const url = await oembedCover(id)
+        if (url !== undefined) store[id] = url
+      })
+    )
+  if (missing.length) {
+    if (coversTimer) clearTimeout(coversTimer)
+    coversTimer = setTimeout(() => {
+      try {
+        // the newest 20 000 are plenty
+        const keys = Object.keys(store)
+        if (keys.length > 20_000) for (const k of keys.slice(0, keys.length - 20_000)) delete store[k]
+        writeStore('covers', store)
+      } catch (e) {
+        console.warn('[covers] could not save', e)
+      }
+    }, 2_000)
+  }
+  return Object.fromEntries(want.map((id) => [id, store[id] ?? null]))
+}
+
 /* ---------- Pulse server ---------- */
 
 const SERVER = (import.meta.env.MAIN_VITE_PULSE_SERVER ?? '').replace(/\/+$/, '')

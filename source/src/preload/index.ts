@@ -58,6 +58,7 @@ const api: PulseApi = {
     spotifyUser: (id) => ipcRenderer.invoke('people:spotify-user', id),
     spotifyUserQuick: (id) => ipcRenderer.invoke('people:spotify-user-quick', id),
     embedPlaylist: (id) => ipcRenderer.invoke('people:embed-playlist', id),
+    trackCovers: (ids) => ipcRenderer.invoke('people:track-covers', ids),
     serverOn: () => ipcRenderer.invoke('people:server-on'),
     pulseProfile: (id) => ipcRenderer.invoke('people:pulse-profile', id),
     pulseLookup: (ids) => ipcRenderer.invoke('people:pulse-lookup', ids),

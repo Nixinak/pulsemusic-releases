@@ -5,14 +5,13 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path'
 
 /** Only these names can be read or written from the renderer. */
-export const STORE_NAMES = ['history', 'mixes', 'people'] as const
+export const STORE_NAMES = ['history', 'mixes', 'people', 'covers'] as const
 export type StoreName = (typeof STORE_NAMES)[number]
 
 const dir = (): string => join(app.getPath('userData'), 'data')
 const file = (name: StoreName): string => join(dir(), `${name}.json`)
 
-export const isStoreName = (n: unknown): n is StoreName =>
-  typeof n === 'string' && (STORE_NAMES as readonly string[]).includes(n)
+export const isStoreName = (n: unknown): n is StoreName => typeof n === 'string' && (STORE_NAMES as readonly string[]).includes(n)
 
 export function readStore(name: StoreName): unknown {
   try {

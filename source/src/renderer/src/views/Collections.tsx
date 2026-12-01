@@ -287,22 +287,42 @@ export function PlaylistView({ id }: { id: string }): React.JSX.Element {
   const entries = q.data?.entries ?? null
   // Spotify hides the songs of other people's playlists from apps; the public embed page has them
   const embedQ = useQuery(q.data && entries === null ? `playlist-embed:${id}` : null, () => window.pulse.people.embedPlaylist(id))
+  // The embed page has no covers: each song's own cover is looked up (Spotify's link preview,
+  // no Web API; kept on this computer), a page of songs at a time, so they fill in from the top.
+  const [covers, setCovers] = useState<Record<string, string | null>>({})
+  useEffect(() => {
+    const ids = embedQ.data?.tracks.map((t) => t.id) ?? []
+    if (!ids.length) return
+    let alive = true
+    void (async () => {
+      for (let i = 0; i < ids.length && alive; i += 30) {
+        const found = await window.pulse.people.trackCovers(ids.slice(i, i + 30)).catch(() => ({}))
+        if (alive) setCovers((c) => ({ ...c, ...found }))
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [embedQ.data])
   const tracks = useMemo<STrack[] | null>(() => {
     if (entries) return entries.map((e) => e.track)
     const list = embedQ.data?.tracks
     if (!list?.length) return null
-    const cover = sp.pickImage(q.data?.playlist.images, 300)
-    return list.map((t) => ({
-      id: t.id,
-      uri: t.uri,
-      name: t.name,
-      duration_ms: t.durationMs,
-      explicit: t.explicit,
-      artists: t.artists.map((name) => ({ id: '', name, uri: '' })),
-      album: cover ? { id: '', uri: '', name: '', images: [{ url: cover, width: 300, height: 300 }], artists: [], type: 'album' as const } : undefined,
-      type: 'track' as const
-    }))
-  }, [entries, embedQ.data, q.data])
+    return list.map((t) => {
+      const cover = covers[t.id]
+      return {
+        id: t.id,
+        uri: t.uri,
+        name: t.name,
+        duration_ms: t.durationMs,
+        explicit: t.explicit,
+        artists: t.artists.map((name) => ({ id: '', name, uri: '' })),
+        // the song's own cover once found (never the playlist's, which isn't the song's)
+        album: cover ? { id: '', uri: '', name: '', images: [{ url: cover, width: 300, height: 300 }], artists: [], type: 'album' as const } : undefined,
+        type: 'track' as const
+      }
+    })
+  }, [entries, embedQ.data, covers])
   const image = coverOverride ?? sp.pickImage(q.data?.playlist.images, 640)
   usePagePalette(image)
 

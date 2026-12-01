@@ -728,6 +728,8 @@ export interface PulseApi {
     /** Name and picture in well under a second (the page's link preview), while the full page loads. */
     spotifyUserQuick(id: string): Promise<SpotifyUserPage | null>
     embedPlaylist(id: string): Promise<EmbedPlaylist | null>
+    /** Song covers by id (up to 60 a call) for songs that came without one; null when none. */
+    trackCovers(ids: string[]): Promise<Record<string, string | null>>
     /** False when the app was built without a Pulse server. */
     serverOn(): Promise<boolean>
     pulseProfile(id: string): Promise<PulseProfile | null>
