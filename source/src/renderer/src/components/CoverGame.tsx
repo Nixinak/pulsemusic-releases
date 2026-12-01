@@ -1,6 +1,6 @@
-// Pixel Cover, a daily game: an album cover by an artist you listen to starts as a 2 by 2 grid of big
-// pixels and gets sharper with each skip or wrong guess (4, 6, 9, 14, then 22 across), in grey
-// for the first three tries. Name the album; the sooner, the more points. Five covers a day. It plays nothing and asks Spotify
+// Pixel Cover, a daily game: an album cover starts as a 2 by 2 grid of big pixels, in colour from
+// the first try, and gets sharper with each skip or wrong guess (4, 6, 9, 14, then 22 across).
+// Name the album; the sooner, the more points. Five covers a day. It plays nothing and asks Spotify
 // for nothing beyond the day's song list.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -24,15 +24,13 @@ import { PlayIcon } from './Icons'
 
 /** Pixels across for each try. */
 const GRID = [2, 4, 6, 9, 14, 22]
-/** the first tries are in grey, so the colours don't give it away */
-const GREY_TRIES = 3
 const POINTS = [100, 80, 60, 40, 25, 10]
 
 type Phase = 'finding' | 'round' | 'reveal' | 'done' | 'error'
 
 /** The cover drawn at a few pixels across and shown big, each pixel sharp. Shrunk in halves so
  *  each big pixel is the true average of its part of the cover. */
-function Pixels({ src, grid, grey }: { src: string; grid: number; grey?: boolean }): React.JSX.Element {
+function Pixels({ src, grid }: { src: string; grid: number }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement | null>(null)
   useEffect(() => {
     let off = false
@@ -61,7 +59,7 @@ function Pixels({ src, grid, grey }: { src: string; grid: number; grey?: boolean
       off = true
     }
   }, [src, grid])
-  return <canvas ref={ref} className={`pcover__px ${grey ? 'is-grey' : ''}`} width={grid} height={grid} />
+  return <canvas ref={ref} className="pcover__px" width={grid} height={grid} />
 }
 
 export function CoverGame({ practice = false }: { practice?: boolean }): React.JSX.Element {
@@ -208,7 +206,7 @@ export function CoverGame({ practice = false }: { practice?: boolean }): React.J
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.45 }}
                     >
-                      <Pixels src={r.image ?? ''} grid={GRID[step]} grey={step < GREY_TRIES} />
+                      <Pixels src={r.image ?? ''} grid={GRID[step]} />
                     </motion.div>
                   )}
                 </AnimatePresence>

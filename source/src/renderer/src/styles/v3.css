@@ -9465,9 +9465,6 @@ html.np-idle * {
   height: 100%;
   image-rendering: pixelated;
 }
-.pcover__px.is-grey {
-  filter: grayscale(1);
-}
 .pcover__grid {
   position: absolute;
   right: 12px;
