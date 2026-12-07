@@ -112,18 +112,26 @@ h2 { font-size: clamp(40px, 6vw, 80px); line-height: 0.98; }
 .stage { margin-top: clamp(40px, 6vh, 64px); }
 .card { border-radius: 32px; background: var(--soft); }
 
-/* Lyrics: the one dark stage, coloured by the song's cover */
-.lyrics { position: relative; overflow: hidden; margin-top: clamp(96px, 15vh, 160px); padding: clamp(80px, 12vh, 128px) 0; color: #fff; background: #07060b; }
-.lyrics__glow { position: absolute; inset: -20%; background: radial-gradient(40% 45% at 22% 30%, #1fb39b, transparent 70%), radial-gradient(40% 45% at 80% 70%, #2f5bff, transparent 70%), radial-gradient(30% 35% at 60% 20%, #a93bff, transparent 70%); opacity: 0.55; filter: blur(40px); animation: breathe 14s ease-in-out infinite alternate; }
+/* Lyrics: scrolling in, the whole page goes dark in the colours of the cover, and back out */
+.night { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: var(--night, 0); background: #07060b; }
+.night__glow { position: absolute; inset: -20%; background: radial-gradient(40% 45% at 22% 30%, var(--g1), transparent 70%), radial-gradient(40% 45% at 80% 70%, var(--g2), transparent 70%), radial-gradient(30% 35% at 60% 20%, var(--g3), transparent 70%); opacity: 0.5; filter: blur(50px); animation: breathe 14s ease-in-out infinite alternate; }
 @keyframes breathe { to { transform: scale(1.12) rotate(6deg); } }
-.lyrics .wrap { position: relative; }
-.lyrics .lead { color: rgb(255 255 255 / 0.68); }
+.lyrics { --on: calc(var(--night, 0) * 100%); position: relative; margin-top: clamp(96px, 15vh, 160px); padding: clamp(80px, 12vh, 128px) 0; color: color-mix(in srgb, #fff var(--on), var(--ink)); }
+.lyrics .lead { color: color-mix(in srgb, rgb(255 255 255 / 0.7) var(--on), var(--ink-2)); }
+.lyrics .lyr__song span { color: color-mix(in srgb, rgb(255 255 255 / 0.6) var(--on), var(--ink-2)); }
+.nav { transition: background-color 0.4s, box-shadow 0.4s; }
+.nav .brand, .nav nav a { transition: color 0.4s; }
+html.is-night .nav { background: rgb(7 6 11 / 0.72); box-shadow: 0 1px 0 rgb(255 255 255 / 0.08); }
+html.is-night .nav .brand { color: #fff; }
+html.is-night .nav nav a { color: rgb(255 255 255 / 0.7); }
+html.is-night .nav nav a:hover { color: #fff; background: rgb(255 255 255 / 0.1); }
+html.is-night .nav .btn { color: var(--ink); background: #fff; }
 .lyr { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; margin-top: clamp(48px, 7vh, 72px); }
 .lyr__song { align-self: start; }
 .lyr__cover { width: 100%; aspect-ratio: 1; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 60px -24px rgb(0 0 0 / 0.8); }
-.lyr__cover svg { width: 100%; height: 100%; display: block; }
+.lyr__cover img { width: 100%; height: 100%; display: block; object-fit: cover; background: #c8102e; }
 .lyr__song b { display: block; margin-top: 18px; font-size: 21px; letter-spacing: -0.02em; }
-.lyr__song span { color: rgb(255 255 255 / 0.6); }
+
 .lyr__view { position: relative; height: 420px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent, #000 20%, #000 72%, transparent); mask-image: linear-gradient(180deg, transparent, #000 20%, #000 72%, transparent); }
 .lyr__lines { position: absolute; left: 0; right: 0; top: 0; transition: transform 0.8s var(--ease); }
 .lyr__line { display: block; width: 100%; padding: 8px 0; text-align: left; font-size: clamp(28px, 3.6vw, 48px); font-weight: 800; line-height: 1.08; letter-spacing: -0.04em; color: rgb(255 255 255 / 0.28); filter: blur(1.2px); transition: color 0.5s, filter 0.5s, transform 0.6s var(--ease); transform-origin: 0 50%; }
@@ -180,15 +188,28 @@ h2 { font-size: clamp(40px, 6vw, 80px); line-height: 0.98; }
 .pix__head { width: 100%; display: flex; justify-content: space-between; align-items: baseline; }
 .pix__head b { font-size: 21px; letter-spacing: -0.02em; }
 .pix__head span { color: var(--ink-3); font-size: 14.5px; font-variant-numeric: tabular-nums; }
-.pix__frame { width: min(270px, 100%); aspect-ratio: 1; margin-top: 22px; border-radius: 20px; overflow: hidden; background: #ddd; box-shadow: 0 30px 60px -28px rgb(13 12 18 / 0.6); }
+.pix__stage { position: relative; width: min(270px, 100%); margin-top: 22px; }
+.pix__frame { width: 100%; aspect-ratio: 1; border-radius: 20px; overflow: hidden; background: #ddd; box-shadow: 0 0 0 0 transparent, 0 30px 60px -28px rgb(13 12 18 / 0.6); transition: box-shadow 0.35s; }
+.pix__frame.is-good { animation: pop 0.55s var(--ease); box-shadow: 0 0 0 5px #1fbf6a, 0 30px 70px -24px rgb(31 191 106 / 0.75); }
+.pix__frame.is-bad { animation: shake 0.45s ease; box-shadow: 0 0 0 5px #ff3b4f, 0 30px 70px -24px rgb(255 59 79 / 0.6); }
+@keyframes pop { 35% { transform: scale(1.07); } 70% { transform: scale(0.98); } }
+@keyframes shake { 15% { transform: translateX(-11px); } 35% { transform: translateX(9px); } 55% { transform: translateX(-6px); } 75% { transform: translateX(3px); } }
+.pix__pts { position: absolute; left: 50%; top: 38%; z-index: 2; translate: -50% 0; padding: 6px 14px; border-radius: 999px; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; color: #fff; background: #1fbf6a; box-shadow: 0 12px 30px -10px rgb(31 191 106 / 0.9); pointer-events: none; animation: rise 1.3s var(--ease) forwards; }
+@keyframes rise { 0% { opacity: 0; transform: translateY(16px) scale(0.6); } 25% { opacity: 1; transform: translateY(0) scale(1.08); } 70% { opacity: 1; transform: translateY(-26px) scale(1); } 100% { opacity: 0; transform: translateY(-60px) scale(0.95); } }
+.pix__burst { position: absolute; left: 50%; top: 50%; z-index: 1; pointer-events: none; }
+.pix__burst i { position: absolute; width: 11px; height: 11px; margin: -5.5px; border-radius: 3px; background: var(--c); animation: fly 0.9s var(--ease) forwards; }
+@keyframes fly { from { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(0.4); opacity: 0; } }
 .pix__frame canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .pix.is-solved canvas { image-rendering: auto; }
 .pix__opts { width: 100%; max-width: 440px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 22px; }
 .pix__opts button { min-height: 48px; padding: 8px 12px; border-radius: 14px; font-size: 15px; font-weight: 600; line-height: 1.25; background: #fff; box-shadow: 0 1px 0 var(--line); transition: transform 0.25s var(--ease), opacity 0.3s, background-color 0.2s; }
 .pix__opts button:hover:not([disabled]) { background: #fbfaff; transform: translateY(-1px); }
-.pix__opts button.is-wrong { opacity: 0.35; text-decoration: line-through; cursor: default; }
-.pix__opts button.is-right { color: #fff; background: var(--ink); }
-.pix__msg { min-height: 3.2em; margin: 16px 0 0; color: var(--ink-2); font-size: 15px; }
+.pix__opts button.is-wrong { color: #d81b34; background: #ffe6e9; box-shadow: inset 0 0 0 1.5px #ff3b4f; text-decoration: line-through; cursor: default; animation: shake 0.45s ease; }
+.pix__opts button.is-right { color: #fff; background: #1fbf6a; box-shadow: 0 12px 26px -12px rgb(31 191 106 / 0.9); animation: pop 0.55s var(--ease); }
+.pix__opts button.is-dim { opacity: 0.4; }
+.pix__msg { min-height: 3.2em; margin: 16px 0 0; color: var(--ink-2); font-size: 15px; transition: color 0.3s; }
+.pix__msg.is-good { color: #12924f; font-weight: 600; }
+.pix__msg.is-bad { color: #d81b34; font-weight: 600; }
 .pix__msg .chip { margin-top: 10px; color: #fff; background: var(--ink); }
 .gamelist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .gamelist li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 18px; align-items: center; padding: 22px 24px; border-radius: 24px; background: var(--soft); }
@@ -305,6 +326,7 @@ footer a { color: var(--ink-2); }
 </style>
 </head>
 <body>
+<div class="night" aria-hidden="true"><div class="night__glow"></div></div>
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="#top"><img src="pulse.png" alt="" width="30" height="30">Pulse Music</a>
@@ -345,15 +367,14 @@ footer a { color: var(--ink-2); }
   </section>
 
   <!-- Lyrics -->
-  <section class="lyrics" id="lyrics">
-    <div class="lyrics__glow" aria-hidden="true"></div>
+  <section class="lyrics" id="lyrics" style="--g1:#c8102e;--g2:#1f8a4c;--g3:#e8b04a">
     <div class="wrap">
       <header class="center">
         <h2>Sing every word.</h2>
         <p class="lead">Synced lyrics light up word by word, over the colours of the cover. Click a line to jump there, open them full screen, or share a few lines as a picture.</p>
       </header>
       <div class="lyr" id="lyr">
-        <div class="lyr__song"><div class="lyr__cover" id="lyrCover"></div><div><b>Northern Static</b><span>Nordlys</span></div></div>
+        <div class="lyr__song"><div class="lyr__cover"><img src="https://i.scdn.co/image/ab67616d0000b2739cb0e2ebc097c2f303c1ff6e" alt="A Jolly Christmas From Frank Sinatra" width="240" height="240"></div><div><b>Jingle Bells</b><span>Frank Sinatra</span></div></div>
         <div class="lyr__view"><div class="lyr__lines" id="lyrLines"></div></div>
       </div>
     </div>
@@ -397,7 +418,7 @@ footer a { color: var(--ink-2); }
       <div class="stage games">
         <div class="card pix" id="pix">
           <div class="pix__head"><b>Pixel Cover</b><span id="pixRound">Round 1 of 5</span></div>
-          <div class="pix__frame"><canvas id="pixCanvas" width="4" height="4" aria-label="An album cover in big pixels"></canvas></div>
+          <div class="pix__stage" id="pixStage"><div class="pix__frame" id="pixFrame"><canvas id="pixCanvas" width="4" height="4" aria-label="An album cover in big pixels"></canvas></div></div>
           <div class="pix__opts" id="pixOpts" role="group" aria-label="Which album is it?"></div>
           <p class="pix__msg" id="pixMsg" aria-live="polite">Which album is it? Every wrong guess makes it sharper.</p>
         </div>
@@ -600,9 +621,8 @@ footer a { color: var(--ink-2); }
 
   /* ---------- Lyrics ---------- */
   {
-    // a song made up for this page, so its cover is drawn here
-    $('#lyrCover').innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#0b3a2e"/><g fill="none" stroke-width="3.4" stroke-linecap="round">${[18, 30, 42, 54, 66, 78, 90].map((y, i) => `<path d="M-4 ${y} q13 -9 26 0 t26 0 t26 0 t26 0" stroke="${['#5fe3b0', '#2ad1c9', '#7fb4ff', '#a93bff', '#5fe3b0', '#2ad1c9', '#7fb4ff'][i]}"/>`).join('')}</g></svg>`
-    const LYRICS = ['We were running out of time', 'But the night was ours to borrow', '…', 'Hold on to the neon glow', 'Midnight radio, play it slow', 'Turn the radio up high', 'Let the static be our song', 'Streetlights fading into gold', 'All the words we never told']
+    // Jingle Bells (James Lord Pierpont, 1857): old enough to be free for anyone to print
+    const LYRICS = ['Dashing through the snow', 'In a one-horse open sleigh', 'O’er the fields we go', 'Laughing all the way', 'Bells on bob-tail ring', 'Making spirits bright', 'What fun it is to ride and sing', 'A sleighing song tonight', '…', 'Jingle bells, jingle bells', 'Jingle all the way', 'Oh, what fun it is to ride', 'In a one-horse open sleigh']
     const LINE_S = 2.8
     let t = 0, visible = false, shown = -1, last = performance.now()
     $('#lyrLines').innerHTML = LYRICS.map((l, i) =>
@@ -633,6 +653,28 @@ footer a { color: var(--ink-2); }
       requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
+  }
+
+  /* ---------- Night: the page darkens on the way into the lyrics, and lights up after ---------- */
+  {
+    const root = document.documentElement
+    const sec = $('#lyrics')
+    let shown = -1
+    function night() {
+      const r = sec.getBoundingClientRect()
+      const vh = innerHeight
+      const into = (vh * 0.8 - r.top) / (vh * 0.5)
+      const out = (r.bottom - vh * 0.2) / (vh * 0.5)
+      const p = Math.max(0, Math.min(1, into, out))
+      const eased = p * p * (3 - 2 * p)
+      if (Math.abs(eased - shown) < 0.002) return
+      shown = eased
+      root.style.setProperty('--night', eased.toFixed(3))
+      root.classList.toggle('is-night', eased > 0.5)
+    }
+    addEventListener('scroll', night, { passive: true })
+    addEventListener('resize', night)
+    night()
   }
 
   /* ---------- Pulse DJ ---------- */
@@ -696,7 +738,25 @@ footer a { color: var(--ink-2); }
     shrink.width = shrink.height = 64
     const sctx = shrink.getContext('2d')
     const order = SONGS.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, 5)
-    let round = 0, step = 0, img = null, done = false, score = 0
+    let round = 0, step = 0, img = null, done = false, score = 0, badTimer = 0
+    // a right answer: the cover pops in green, the points float up and confetti flies out
+    function celebrate(points) {
+      const f = $('#pixFrame')
+      f.classList.remove('is-bad')
+      void f.offsetWidth
+      f.classList.add('is-good')
+      const stage = $('#pixStage')
+      stage.querySelectorAll('.pix__pts, .pix__burst').forEach((el) => el.remove())
+      stage.insertAdjacentHTML('beforeend', `<span class="pix__pts">+${points}</span>`)
+      if (reduce) return
+      const colours = ['#1fbf6a', '#ff4f9a', '#a93bff', '#5b5bff', '#ffcc3d', '#2ad1c9']
+      const dots = Array.from({ length: 22 }, (_, k) => {
+        const a = (k / 22) * Math.PI * 2 + Math.random() * 0.4
+        const d = 130 + Math.random() * 90
+        return `<i style="--c:${colours[k % colours.length]};--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d).toFixed(0)}px;--r:${(Math.random() * 540 - 270).toFixed(0)}deg;animation-delay:${(Math.random() * 0.08).toFixed(2)}s"></i>`
+      }).join('')
+      stage.insertAdjacentHTML('beforeend', `<span class="pix__burst">${dots}</span>`)
+    }
     function draw() {
       if (!img) { canvas.width = canvas.height = 4; ctx.fillStyle = SONGS[order[round]].pal[0]; ctx.fillRect(0, 0, 4, 4); return }
       if (done) { canvas.width = canvas.height = 320; ctx.drawImage(img, 0, 0, 320, 320); return }
@@ -708,6 +768,9 @@ footer a { color: var(--ink-2); }
     function start() {
       step = 0; done = false; img = null
       $('#pix').classList.remove('is-solved')
+      $('#pixFrame').classList.remove('is-good', 'is-bad')
+      $('#pixMsg').classList.remove('is-good', 'is-bad')
+      $('#pixStage').querySelectorAll('.pix__pts, .pix__burst').forEach((el) => el.remove())
       $('#pixRound').textContent = `Round ${round + 1} of 5`
       $('#pixMsg').textContent = 'Which album is it? Every wrong guess makes it sharper.'
       const right = order[round]
@@ -726,10 +789,12 @@ footer a { color: var(--ink-2); }
         done = true
         score += POINTS[step]
         b.classList.add('is-right')
-        $$('#pixOpts button').forEach((x) => (x.disabled = true))
+        $$('#pixOpts button').forEach((x) => { x.disabled = true; if (x !== b && !x.classList.contains('is-wrong')) x.classList.add('is-dim') })
         $('#pix').classList.add('is-solved')
+        celebrate(POINTS[step])
         const last = round === order.length - 1
-        $('#pixMsg').textContent = `${SONGS[right].album} by ${SONGS[right].artist}. +${POINTS[step]} points.` + (last ? ` That's ${score} in all.` : '')
+        $('#pixMsg').className = 'pix__msg is-good'
+        $('#pixMsg').textContent = `Right! ${SONGS[right].album} by ${SONGS[right].artist}.` + (last ? ` That's ${score} points in all.` : '')
         const next = document.createElement('button')
         next.type = 'button'
         next.className = 'chip'
@@ -743,7 +808,14 @@ footer a { color: var(--ink-2); }
         b.disabled = true
         b.classList.add('is-wrong')
         step = Math.min(step + 1, GRID.length - 1)
-        $('#pixMsg').textContent = step === GRID.length - 1 ? 'Last guess. This is as sharp as it gets.' : 'Not that one. A little sharper now.'
+        const f = $('#pixFrame')
+        f.classList.remove('is-bad')
+        void f.offsetWidth
+        f.classList.add('is-bad')
+        clearTimeout(badTimer)
+        badTimer = setTimeout(() => f.classList.remove('is-bad'), 700)
+        $('#pixMsg').className = 'pix__msg is-bad'
+        $('#pixMsg').textContent = step === GRID.length - 1 ? 'Nope. Last guess, this is as sharp as it gets.' : 'Nope, not that one. A little sharper now.'
       }
       draw()
     })
