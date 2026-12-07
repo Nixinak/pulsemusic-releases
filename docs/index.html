@@ -112,28 +112,33 @@ h2 { font-size: clamp(40px, 6vw, 80px); line-height: 0.98; }
 .stage { margin-top: clamp(40px, 6vh, 64px); }
 .card { border-radius: 32px; background: var(--soft); }
 
-/* Lyrics: scrolling in, the whole page goes dark in the colours of the cover, and back out */
-.night { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: var(--night, 0); background: #07060b; }
-.night__glow { position: absolute; inset: -20%; background: radial-gradient(40% 45% at 22% 30%, var(--g1), transparent 70%), radial-gradient(40% 45% at 80% 70%, var(--g2), transparent 70%), radial-gradient(30% 35% at 60% 20%, var(--g3), transparent 70%); opacity: 0.5; filter: blur(50px); animation: breathe 14s ease-in-out infinite alternate; }
-@keyframes breathe { to { transform: scale(1.12) rotate(6deg); } }
-.lyrics { --on: calc(var(--night, 0) * 100%); position: relative; margin-top: clamp(96px, 15vh, 160px); padding: clamp(80px, 12vh, 128px) 0; color: color-mix(in srgb, #fff var(--on), var(--ink)); }
-.lyrics .lead { color: color-mix(in srgb, rgb(255 255 255 / 0.7) var(--on), var(--ink-2)); }
-.lyrics .lyr__song span { color: color-mix(in srgb, rgb(255 255 255 / 0.6) var(--on), var(--ink-2)); }
-.nav { transition: background-color 0.4s, box-shadow 0.4s; }
-.nav .brand, .nav nav a { transition: color 0.4s; }
-html.is-night .nav { background: rgb(7 6 11 / 0.72); box-shadow: 0 1px 0 rgb(255 255 255 / 0.08); }
+/* Lyrics, like Apple's product pages: a dark card grows to fill the screen, stays put while
+   you scroll through the song (the scroll sings it), then moves on with the page. */
+.lyrics { position: relative; height: 460vh; margin-top: clamp(64px, 10vh, 112px); }
+.lyrics__pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.lyrics__stage { position: absolute; inset: var(--iy, 8vh) var(--ix, 24px); overflow: hidden; border-radius: var(--rad, 36px); color: #fff; background: #07060b; transform: translateZ(0); }
+.lyrics__glow { position: absolute; inset: -25%; background: radial-gradient(40% 45% at 22% 30%, var(--g1), transparent 70%), radial-gradient(40% 45% at 80% 70%, var(--g2), transparent 70%), radial-gradient(30% 35% at 60% 20%, var(--g3), transparent 70%); opacity: 0.5; filter: blur(50px); transform: translate3d(0, calc(var(--sp, 0) * -12%), 0) rotate(calc(var(--sp, 0) * 25deg)); }
+.lyrics__intro, .lyrics__song { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 max(24px, (100vw - 1120px) / 2); }
+.lyrics__intro { text-align: center; opacity: var(--a1, 1); transform: translateY(calc((1 - var(--a1, 1)) * -40px)) scale(calc(0.96 + var(--a1, 1) * 0.04)); }
+.lyrics__intro h2 { font-size: clamp(56px, 9vw, 128px); line-height: 0.92; letter-spacing: -0.055em; }
+.lyrics__intro .lead { color: rgb(255 255 255 / 0.68); }
+.lyrics__song { opacity: var(--a2, 0); transform: translateY(calc((1 - var(--a2, 0)) * 40px)); }
+.lyrics__song .lyr { width: 100%; margin: 0; }
+html.is-night .nav { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.is-night .nav .brand { color: #fff; }
 html.is-night .nav nav a { color: rgb(255 255 255 / 0.7); }
 html.is-night .nav nav a:hover { color: #fff; background: rgb(255 255 255 / 0.1); }
 html.is-night .nav .btn { color: var(--ink); background: #fff; }
+.nav, .nav .brand, .nav nav a, .nav .btn { transition: background-color 0.35s, color 0.35s, box-shadow 0.35s; }
 .lyr { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; margin-top: clamp(48px, 7vh, 72px); }
 .lyr__song { align-self: start; }
 .lyr__cover { width: 100%; aspect-ratio: 1; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 60px -24px rgb(0 0 0 / 0.8); }
 .lyr__cover img { width: 100%; height: 100%; display: block; object-fit: cover; background: #c8102e; }
 .lyr__song b { display: block; margin-top: 18px; font-size: 21px; letter-spacing: -0.02em; }
+.lyr__song span { color: rgb(255 255 255 / 0.6); }
 
-.lyr__view { position: relative; height: 420px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent, #000 20%, #000 72%, transparent); mask-image: linear-gradient(180deg, transparent, #000 20%, #000 72%, transparent); }
-.lyr__lines { position: absolute; left: 0; right: 0; top: 0; transition: transform 0.8s var(--ease); }
+.lyr__view { position: relative; height: min(440px, 60vh); overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent, #000 20%, #000 72%, transparent); mask-image: linear-gradient(180deg, transparent, #000 20%, #000 72%, transparent); }
+.lyr__lines { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
 .lyr__line { display: block; width: 100%; padding: 8px 0; text-align: left; font-size: clamp(28px, 3.6vw, 48px); font-weight: 800; line-height: 1.08; letter-spacing: -0.04em; color: rgb(255 255 255 / 0.28); filter: blur(1.2px); transition: color 0.5s, filter 0.5s, transform 0.6s var(--ease); transform-origin: 0 50%; }
 .lyr__line:hover { color: rgb(255 255 255 / 0.55); filter: none; }
 .lyr__line.is-now { color: rgb(255 255 255 / 0.4); filter: none; transform: scale(1.02); }
@@ -326,7 +331,6 @@ footer a { color: var(--ink-2); }
 </style>
 </head>
 <body>
-<div class="night" aria-hidden="true"><div class="night__glow"></div></div>
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="#top"><img src="pulse.png" alt="" width="30" height="30">Pulse Music</a>
@@ -368,14 +372,21 @@ footer a { color: var(--ink-2); }
 
   <!-- Lyrics -->
   <section class="lyrics" id="lyrics" style="--g1:#c8102e;--g2:#1f8a4c;--g3:#e8b04a">
-    <div class="wrap">
-      <header class="center">
-        <h2>Sing every word.</h2>
-        <p class="lead">Synced lyrics light up word by word, over the colours of the cover. Click a line to jump there, open them full screen, or share a few lines as a picture.</p>
-      </header>
-      <div class="lyr" id="lyr">
-        <div class="lyr__song"><div class="lyr__cover"><img src="https://i.scdn.co/image/ab67616d0000b2739cb0e2ebc097c2f303c1ff6e" alt="A Jolly Christmas From Frank Sinatra" width="240" height="240"></div><div><b>Jingle Bells</b><span>Frank Sinatra</span></div></div>
-        <div class="lyr__view"><div class="lyr__lines" id="lyrLines"></div></div>
+    <div class="lyrics__pin">
+      <div class="lyrics__stage" id="lyrStage">
+        <div class="lyrics__glow" aria-hidden="true"></div>
+        <div class="lyrics__intro">
+          <header>
+            <h2>Sing every word.</h2>
+            <p class="lead">Synced lyrics light up word by word, over the colours of the cover. Scroll, and sing along.</p>
+          </header>
+        </div>
+        <div class="lyrics__song">
+          <div class="lyr" id="lyr">
+            <div class="lyr__song"><div class="lyr__cover"><img src="https://i.scdn.co/image/ab67616d0000b2739cb0e2ebc097c2f303c1ff6e" alt="A Jolly Christmas From Frank Sinatra" width="240" height="240"></div><div><b>Jingle Bells</b><span>Frank Sinatra</span></div></div>
+            <div class="lyr__view"><div class="lyr__lines" id="lyrLines"></div></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -619,62 +630,74 @@ footer a { color: var(--ink-2); }
     $('#shelf').innerHTML = row(0) + row(4) + row(7)
   }
 
-  /* ---------- Lyrics ---------- */
+  /* ---------- Lyrics: the scroll sings the song ---------- */
   {
-    // Jingle Bells (James Lord Pierpont, 1857): old enough to be free for anyone to print
+    // Jingle Bells (James Lord Pierpont, 1850s): old enough to be free for anyone to print
     const LYRICS = ['Dashing through the snow', 'In a one-horse open sleigh', 'O’er the fields we go', 'Laughing all the way', 'Bells on bob-tail ring', 'Making spirits bright', 'What fun it is to ride and sing', 'A sleighing song tonight', '…', 'Jingle bells, jingle bells', 'Jingle all the way', 'Oh, what fun it is to ride', 'In a one-horse open sleigh']
-    const LINE_S = 2.8
-    let t = 0, visible = false, shown = -1, last = performance.now()
     $('#lyrLines').innerHTML = LYRICS.map((l, i) =>
       l === '…'
         ? `<button class="lyr__line" data-i="${i}" aria-label="Instrumental"><span class="lyr__dots"><i></i><i></i><i></i></span></button>`
         : `<button class="lyr__line" data-i="${i}">${l.split(' ').map((w) => `<span class="w">${w}</span>`).join(' ')}</button>`
     ).join('')
-    const lines = $$('.lyr__line')
-    lines.forEach((b) => b.addEventListener('click', () => (t = +b.dataset.i * LINE_S + 0.01)))
-    new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe($('#lyr'))
-    const view = $('.lyr__view')
-    function tick(now) {
-      const dt = Math.min(0.1, (now - last) / 1000)
-      last = now
-      if (visible) {
-        t = (t + dt) % (LYRICS.length * LINE_S)
-        const at = Math.floor(t / LINE_S)
-        if (at !== shown) {
-          lines.forEach((l, i) => l.classList.toggle('is-now', i === at))
-          const el = lines[at]
-          $('#lyrLines').style.transform = `translateY(${Math.round(view.clientHeight * 0.36 - el.offsetTop - el.offsetHeight / 2)}px)`
-          shown = at
-        }
-        const within = (t % LINE_S) / (LINE_S * 0.8)
-        const words = $$('.w', lines[at])
-        words.forEach((w, k) => w.classList.toggle('on', k < Math.ceil(within * words.length + 0.001)))
-      }
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  }
-
-  /* ---------- Night: the page darkens on the way into the lyrics, and lights up after ---------- */
-  {
     const root = document.documentElement
     const sec = $('#lyrics')
-    let shown = -1
-    function night() {
+    const stage = $('#lyrStage')
+    const lines = $$('.lyr__line')
+    const view = $('.lyr__view')
+    const box = $('#lyrLines')
+    const words = lines.map((l) => $$('.w', l))
+    const clamp = (v) => Math.max(0, Math.min(1, v))
+    const smooth = (v) => v * v * (3 - 2 * v)
+    // how far through the pinned part the scroll is: a little for the title, then the song
+    const INTRO = 0.12
+    const progress = () => {
+      const total = sec.offsetHeight - innerHeight
+      return clamp(-sec.getBoundingClientRect().top / total)
+    }
+    lines.forEach((b) => b.addEventListener('click', () => {
+      const total = sec.offsetHeight - innerHeight
+      const p = INTRO + ((+b.dataset.i + 0.35) / LYRICS.length) * (1 - INTRO - 0.04)
+      scrollTo({ top: sec.offsetTop + p * total, behavior: reduce ? 'auto' : 'smooth' })
+    }))
+    let now = -1
+    function frame() {
       const r = sec.getBoundingClientRect()
       const vh = innerHeight
-      const into = (vh * 0.8 - r.top) / (vh * 0.5)
-      const out = (r.bottom - vh * 0.2) / (vh * 0.5)
-      const p = Math.max(0, Math.min(1, into, out))
-      const eased = p * p * (3 - 2 * p)
-      if (Math.abs(eased - shown) < 0.002) return
-      shown = eased
-      root.style.setProperty('--night', eased.toFixed(3))
-      root.classList.toggle('is-night', eased > 0.5)
+      // the card grows to the whole screen while it comes up, and shrinks a little on the way out
+      const grow = smooth(clamp(1 - r.top / (vh * 0.9)))
+      const leave = smooth(clamp((vh - r.bottom) / (vh * 0.9)))
+      const g = grow * (1 - leave)
+      const side = Math.max(24, (innerWidth - 1120) / 2)
+      stage.style.setProperty('--ix', `${((1 - g) * side).toFixed(1)}px`)
+      stage.style.setProperty('--iy', `${((1 - g) * vh * 0.08).toFixed(1)}px`)
+      stage.style.setProperty('--rad', `${((1 - g) * 36).toFixed(1)}px`)
+      root.classList.toggle('is-night', r.top <= 40 && r.bottom >= 60 && g > 0.85)
+      const p = progress()
+      stage.style.setProperty('--sp', p.toFixed(3))
+      stage.style.setProperty('--a1', (1 - smooth(clamp((p - INTRO * 0.3) / (INTRO * 0.45)))).toFixed(3))
+      stage.style.setProperty('--a2', smooth(clamp((p - INTRO * 0.8) / (INTRO * 0.35))).toFixed(3))
+      // the song: which line, and how far through it
+      const t = clamp((p - INTRO) / (1 - INTRO - 0.04)) * LYRICS.length
+      const at = Math.min(LYRICS.length - 1, Math.floor(t))
+      const within = t - at
+      if (at !== now) {
+        lines.forEach((l, i) => l.classList.toggle('is-now', i === at))
+        now = at
+      }
+      words.forEach((ws, i) => {
+        const lit = i < at ? ws.length : i > at ? 0 : Math.ceil(clamp(within / 0.85) * ws.length)
+        ws.forEach((w, k) => w.classList.toggle('on', i === at && k < lit))
+      })
+      // glide between lines instead of jumping
+      const a = lines[at], b = lines[Math.min(LYRICS.length - 1, at + 1)]
+      const y = a.offsetTop + a.offsetHeight / 2 + (b.offsetTop + b.offsetHeight / 2 - a.offsetTop - a.offsetHeight / 2) * smooth(clamp((within - 0.75) / 0.25))
+      box.style.transform = `translate3d(0, ${Math.round(view.clientHeight * 0.4 - y)}px, 0)`
     }
-    addEventListener('scroll', night, { passive: true })
-    addEventListener('resize', night)
-    night()
+    let queued = false
+    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; frame() }) } }
+    addEventListener('scroll', ask, { passive: true })
+    addEventListener('resize', ask)
+    frame()
   }
 
   /* ---------- Pulse DJ ---------- */
