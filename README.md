@@ -17,6 +17,7 @@ Your music, lyrics and listening stats in one place, in a window that takes its 
 - **Lyrics.** Words that light up as the song goes.
 - **Your stats.** What you play most, and a Recap of your year.
 - **Pulse DJ.** A radio host that plays from your own taste.
+- **Daily games.** A new music game every day, five rounds long, with a streak to keep.
 
 Free for Windows 10 and 11, with Spotify Premium. Sign-in is invite-only for now, so ask Nix to add your Spotify account. It keeps itself up to date.
 
