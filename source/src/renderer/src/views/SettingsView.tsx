@@ -20,6 +20,7 @@ import {
 } from '@shared/types'
 import { FONTS } from '@/components/CommandPalette'
 import { Glass } from '@/components/Glass'
+import { installUpdate } from '@/components/Overlays'
 import { Cover } from '@/components/common'
 import { PalettePicker } from '@/components/PalettePicker'
 import { useProfile } from '@/lib/profile'
@@ -236,7 +237,7 @@ function UpdatesRow(): React.JSX.Element {
   return (
     <Row title={`Pulse Music ${version}`} hint={hint}>
       {st.state === 'ready' ? (
-        <button className="btn btn--accent" onClick={() => window.pulse.updates.install()}>
+        <button className="btn btn--accent" onClick={() => installUpdate(st.version)}>
           Restart and update
         </button>
       ) : (

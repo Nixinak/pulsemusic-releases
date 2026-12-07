@@ -93,6 +93,10 @@ Friends' copies update themselves from the public repository **Nixinak/pulsemusi
 
 `npm run dist` builds the installer without publishing.
 
+## Website
+
+`site/` is the Pulse Music website (https://nixinak.github.io/pulsemusic-releases/) and the README of `pulsemusic-releases`. It shares its design with the Clipz website, and both link to each other under *Other projects*; both are made by `site\build.py` in the clipz folder. `npm run site` uploads it (the page goes to `docs/` in `pulsemusic-releases`, served by GitHub Pages). If the token can't turn Pages on, the script says where to do it by hand once.
+
 ## Party mode
 
 **Party** in the sidebar starts a small web page on this computer and shows a QR code. Friends on the same Wi-Fi scan it, type their name, search for songs and add them to your queue (up to 3 waiting songs each). The address contains a random code, so only people who scanned it can join. The first time, Windows asks whether Pulse Music may use the network: allow it for private networks.

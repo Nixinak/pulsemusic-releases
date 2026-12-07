@@ -17,7 +17,7 @@ import { TopBar } from '@/components/TopBar'
 import { PlayerBar } from '@/components/PlayerBar'
 import { ListenerNotice, TogetherCorner } from '@/components/NowCard'
 import { NowPlaying } from '@/components/NowPlaying'
-import { ContextMenu, LyricsDrawer, Modals, QueueDrawer, RateLimitNotice, Toasts, UpdateNotice } from '@/components/Overlays'
+import { ContextMenu, LyricsDrawer, Modals, QueueDrawer, RateLimitNotice, Toasts, UpdateNotice, UpdateScreen } from '@/components/Overlays'
 import { Glass } from '@/components/Glass'
 import { PageErrorBoundary, PageTransition, ScrollContext } from '@/components/common'
 import { Home } from '@/views/Home'
@@ -284,6 +284,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }): React.JSX.Element {
       <TogetherCorner />
       <ListenerNotice />
       <Toasts />
+      <UpdateScreen />
     </div>
   )
 }

@@ -1,5 +1,6 @@
-## Pulse Music 1.9.8
+## Pulse Music 1.9.9
 
+- **Updating has its own screen**: after Restart now, Pulse covers the window with its logo and the colours of what was playing while the new version installs, then opens again by itself.
 - **Pixel Cover is in colour from the first try**: the covers no longer start in grey.
 - **Other people's playlists show each song's own cover**: before, every song had the playlist's picture. The covers are looked up once from Spotify's link previews (no Spotify requests) and kept on this computer, so they fill in from the top and are there at once next time.
 - **Head to Head always loads**: it no longer gets stuck on "Couldn't load enough play counts" for the whole day. Today's songs are filled in once the artists' pages have loaded, and when those pages can't be read, the game compares how popular the songs are on Spotify instead.

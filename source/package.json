@@ -1,7 +1,7 @@
 {
   "name": "pulse-music",
   "productName": "Pulse Music",
-  "version": "1.9.8",
+  "version": "1.9.9",
   "description": "A liquid-glass desktop client for Spotify",
   "author": "Nix.gg",
   "license": "MIT",
@@ -16,6 +16,7 @@
     "fetch:llama": "node scripts/fetch-llama.cjs",
     "dist": "node scripts/fetch-cloudflared.cjs && node scripts/fetch-llama.cjs && electron-vite build && electron-builder --win --config electron-builder.yml --publish never",
     "release": "node scripts/fetch-cloudflared.cjs && node scripts/fetch-llama.cjs && electron-vite build && electron-builder --win --config electron-builder.yml --config.directories.output=release --publish never && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
+    "site": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/site.ps1",
     "evs:setup": "py -3 -m pip install --upgrade castlabs-evs && py -3 -m castlabs_evs.account signup",
     "evs:sign-dev": "py -3 -m castlabs_evs.vmp sign-pkg node_modules/electron/dist",
     "evs:login": "py -3 -m castlabs_evs.account reauth"

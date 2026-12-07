@@ -1,6 +1,7 @@
 // Context menu, modals, toasts and the queue drawer.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { create } from 'zustand'
 import { useApp, errorText, type MenuItem } from '@/lib/store'
 import * as sp from '@/lib/spotify'
 import { connectSpotifyFriends } from '@/lib/spotifyFriends'
@@ -268,6 +269,73 @@ export function Modals(): React.JSX.Element {
   )
 }
 
+/* ---------- Update screen ---------- */
+
+/** While Pulse restarts into an update: its own screen covers the window, the installer runs
+ *  hidden, and the new version opens by itself. */
+const useUpdating = create<{ on: boolean; version: string | null }>(() => ({ on: false, version: null }))
+
+/** "Restart now": shows the update screen first, then quits into the installer. */
+export function installUpdate(version?: string | null): void {
+  if (useUpdating.getState().on) return
+  useUpdating.setState({ on: true, version: version ?? null })
+  window.setTimeout(() => window.pulse.updates.install(), 900)
+  // If Pulse is somehow still here a while later, the update didn't start: give the window back.
+  window.setTimeout(() => {
+    if (!useUpdating.getState().on) return
+    useUpdating.setState({ on: false })
+    useApp.getState().toast('Couldn’t start the update. Try again from Settings.')
+  }, 20_000)
+}
+
+export function UpdateScreen(): React.JSX.Element {
+  const { on, version } = useUpdating()
+  return (
+    <AnimatePresence>
+      {on && (
+        <motion.div
+          className="updscreen"
+          role="alert"
+          aria-live="assertive"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+        >
+          <div className="updscreen__glow" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+          <motion.div
+            className="updscreen__mid"
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ delay: 0.12, type: 'spring', stiffness: 220, damping: 26 }}
+          >
+            <span className="updscreen__logo" aria-hidden="true">
+              <svg viewBox="0 0 512 512">
+                <path className="updscreen__trace" pathLength={100} d="M96 268 H178 L208 178 L254 352 L296 140 L330 268 H416" />
+              </svg>
+            </span>
+            <h1 className="updscreen__name">Pulse Music</h1>
+            <p className="updscreen__ver">{version ? `Updating to ${version}` : 'Updating to the new version'}</p>
+          </motion.div>
+          <div className="updscreen__foot">
+            <span className="updscreen__bar" aria-hidden="true">
+              <i />
+            </span>
+            <p className="updscreen__row">
+              <span>Installing</span>
+              <span>Pulse opens again by itself</span>
+            </p>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
 /* ---------- Toasts ---------- */
 
 /** A new version: a card says so as soon as one is found (while it downloads in the
@@ -352,7 +420,7 @@ export function UpdateNotice(): React.JSX.Element | null {
             <>
               <p className="upd__text">Restart now to switch to it, or keep listening: it installs itself when you close Pulse.</p>
               <div className="upd__btns">
-                <button className="btn btn--accent" onClick={() => window.pulse.updates.install()}>
+                <button className="btn btn--accent" onClick={() => installUpdate(st.version)}>
                   Restart now
                 </button>
                 <button className="btn" onClick={() => setDismissed(st.version)}>
