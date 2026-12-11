@@ -89,10 +89,22 @@ export function searchKnownPeople(q: string): KnownPerson[] {
   for (const p of knownMap().values()) {
     const name = fold(p.name)
     const id = p.id.toLowerCase()
-    const score = name === want || id === want ? 0 : name.startsWith(want) ? 1 : name.split(/\s+/).some((w) => w.startsWith(want)) ? 2 : name.includes(want) || id.includes(want) ? 3 : -1
+    const score =
+      name === want || id === want
+        ? 0
+        : name.startsWith(want)
+          ? 1
+          : name.split(/\s+/).some((w) => w.startsWith(want))
+            ? 2
+            : name.includes(want) || id.includes(want)
+              ? 3
+              : -1
     if (score >= 0) hits.push([score, p])
   }
-  return hits.sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 20)
+  return hits
+    .sort((a, b) => a[0] - b[0])
+    .map((x) => x[1])
+    .slice(0, 20)
 }
 
 /** Starts loading someone's profile (e.g. on hover), so opening it is instant. */
@@ -171,8 +183,15 @@ async function publishNow(): Promise<void> {
     lastSent = sig
   } catch (e) {
     console.warn('[people] could not publish the profile', e)
+    // the server refuses a display name that looks like someone else's: say so, once per try
+    const msg = e instanceof Error ? e.message : String(e)
+    if (/name like that/.test(msg) && refused !== sig) {
+      refused = sig
+      useApp.getState().toast('Someone on Pulse already goes by a name like that. Pick another one in your profile.')
+    }
   }
 }
+let refused = ''
 
 /** Keeps your published Pulse profile in step with your profile (a few seconds after edits). */
 export function startProfileSync(): () => void {

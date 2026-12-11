@@ -18,6 +18,7 @@ import {
   globalShortcut
 } from 'electron'
 import { join, resolve } from 'node:path'
+import { cleanText } from '@shared/text'
 import { writeFile } from 'node:fs/promises'
 import { rmSync } from 'node:fs'
 import { EMPTY_SNAPSHOT, GLOBAL_KEYS, type GlobalAction, type PlaybackSnapshot, type PlayerCommand, type Settings } from '@shared/types'
@@ -117,12 +118,19 @@ if (process.defaultApp && process.argv.length >= 2) {
 } else {
   app.setAsDefaultProtocolClient(PROTOCOL)
 }
-/** Accepts only links to a Pulse party page: http(s)://host/p/<8 hex>. */
+/** Accepts only links to a Pulse party page: online (https://<name>.trycloudflare.com) or on the
+ *  home network (http://192.168.x.x:port and the like), then /p/<code>. A link from anywhere
+ *  else could make Pulse play what a stranger's server says. */
 export function cleanPartyUrl(raw: unknown): string | null {
   try {
     const t = new URL(String(raw))
-    if (!/^https?:$/.test(t.protocol)) return null
-    if (!/^\/p\/[0-9a-f]{8}\/?$/.test(t.pathname)) return null
+    if (t.username || t.password) return null
+    const online = t.protocol === 'https:' && /^[a-z0-9-]{1,63}\.trycloudflare\.com$/.test(t.hostname)
+    const home =
+      t.protocol === 'http:' &&
+      /^(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|127\.0\.0\.1|localhost)$/.test(t.hostname)
+    if (!online && !home) return null
+    if (!/^\/p\/([0-9a-f]{8}|[0-9a-f]{16})\/?$/.test(t.pathname)) return null
     return t.origin + t.pathname.replace(/\/$/, '')
   } catch {
     return null
@@ -142,7 +150,7 @@ const joinFromArgv = (argv: string[]): string | null => {
     if (kind === 'listen') {
       const id = u.searchParams.get('u') ?? ''
       if (!/^[A-Za-z0-9._-]{1,64}$/.test(id)) return null
-      const name = (u.searchParams.get('n') ?? '').slice(0, 60)
+      const name = cleanText(u.searchParams.get('n'), 60)
       return `listen:${id}:${encodeURIComponent(name)}`
     }
     return cleanPartyUrl(u.searchParams.get('u'))
@@ -205,9 +213,17 @@ function createMainWindow(): void {
   const sendFull = (): void => mainWindow?.webContents.send('window:fullscreen-changed', mainWindow.isFullScreen())
   mainWindow.on('enter-full-screen', sendFull)
   mainWindow.on('leave-full-screen', sendFull)
+  // Links never open inside Pulse: web links go to the browser, anything else is ignored, and the
+  // window can't be led away from the app (say, by a link in someone's bio).
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
+  })
+  mainWindow.webContents.on('will-navigate', (e, url) => {
+    const app = mainWindow?.webContents.getURL() ?? ''
+    if (url.split('#')[0] === app.split('#')[0]) return
+    e.preventDefault()
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
   })
   // Closing the window keeps Pulse running in the tray (Settings → System), so plays on your
   // other devices keep being counted; Quit in the tray menu ends it.
@@ -719,7 +735,7 @@ function registerIpc(): void {
     if (!img.isEmpty()) mainWindow.setIcon(img)
   })
   ipcMain.on('open-external', (_e, url: string) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+    if (typeof url === 'string' && /^https?:\/\/[^\s\\]+$/i.test(url)) void shell.openExternal(url)
   })
 }
 

@@ -13,8 +13,10 @@ export function TopBar(): React.JSX.Element {
   const query = useApp((s) => s.searchQuery)
   const setQuery = useApp((s) => s.setSearchQuery)
   const input = useRef<HTMLInputElement>(null)
-  // the box only shows the query on the search page, so it never lingers over other pages
-  const shown = route.name === 'search' ? query : ''
+  // What you typed stays in the box when you open a result, so you can see what you searched
+  // and get back to it with one click; the box only closes once it's empty.
+  const onSearch = route.name === 'search'
+  const open = onSearch || query.length > 0
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -38,31 +40,38 @@ export function TopBar(): React.JSX.Element {
             <ChevronRight size={20} />
           </button>
         </Glass>
-        <Glass radius={999} bezel={12} refraction={36} blur={8} className={`search-pill ${route.name === 'search' ? 'is-open' : ''}`}>
+        <Glass radius={999} bezel={12} refraction={36} blur={8} className={`search-pill ${open ? 'is-open' : ''}`}>
           <button className="search-pill__icon" aria-label="Search" tabIndex={-1} onClick={() => input.current?.focus()}>
             <SearchIcon size={18} />
           </button>
           <input
             ref={input}
-            value={shown}
+            value={query}
             // closed, the field is narrow: the short word fits whole instead of a cut-off sentence
-            placeholder={route.name === 'search' ? 'Search songs, artists, people' : 'Search'}
+            placeholder={open ? 'Search songs, artists, people' : 'Search'}
             aria-label="Search"
             spellCheck={false}
-            onFocus={() => route.name !== 'search' && navigate({ name: 'search' })}
+            onFocus={() => !onSearch && navigate({ name: 'search' })}
             onChange={(e) => {
               setQuery(e.target.value)
-              if (route.name !== 'search') navigate({ name: 'search' })
+              if (!onSearch) navigate({ name: 'search' })
             }}
             onKeyDown={(e) => e.key === 'Escape' && (e.target as HTMLInputElement).blur()}
           />
-          {route.name !== 'search' && (
+          {!open && (
             <kbd className="search-pill__key" aria-hidden="true">
               Ctrl F
             </kbd>
           )}
-          {shown && (
-            <button className="icon-btn icon-btn--sm" aria-label="Clear search" onClick={() => setQuery('')}>
+          {query && (
+            <button
+              className="icon-btn icon-btn--sm"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery('')
+                if (onSearch) input.current?.focus()
+              }}
+            >
               <CloseIcon size={15} />
             </button>
           )}

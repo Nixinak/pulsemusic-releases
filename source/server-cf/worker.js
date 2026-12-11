@@ -16,18 +16,85 @@ const ACTIVE_MS = 30 * 86_400_000
 const active = (e) => !!e && Date.now() - Math.max(e.seenAt ?? 0, e.updatedAt ?? 0) < ACTIVE_MS
 const ID = /^[A-Za-z0-9._-]{1,64}$/
 
-const json = (status, body) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
-  })
+// Every answer: never cached, never sniffed as something else, never shown inside another page.
+const SAFE = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'"
+}
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...SAFE } })
 
 /* ---------- Checking what people send ---------- */
 
-const str = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, max) : '')
+// Control characters, invisible characters and direction overrides (they can make "gpj.exe"
+// read as "exe.jpg"). Line breaks and tabs stay (bios have paragraphs); the zero-width joiner
+// stays too, because emoji like 👨‍👩‍👧 are built with it.
+const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\ufff9-\ufffb]/g
+const str = (v, max) => (typeof v === 'string' ? v.normalize('NFC').replace(HIDDEN, '').slice(0, max) : '')
+
 // Pictures: an uploaded JPEG/PNG/WebP/GIF (data URL) or a picture on Spotify's image servers.
-const IMG = /^(data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+|https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com)\/[^\s"'<>]+)$/
-const img = (v, max = 1_000_000) => (typeof v === 'string' && v.length <= max && IMG.test(v) ? v : null)
+// An upload has to really be the kind of picture it says it is (its first bytes are checked).
+const IMG = /^(data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+|https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com)\/[^\s"'<>\\]+)$/
+function realPicture(v) {
+  const m = /^data:image\/(jpeg|png|webp|gif);base64,/.exec(v)
+  if (!m) return true
+  let b
+  try {
+    b = atob(v.slice(m[0].length, m[0].length + 24))
+  } catch {
+    return false
+  }
+  const at = (i, text) => b.slice(i, i + text.length) === text
+  if (m[1] === 'jpeg') return at(0, '\xff\xd8\xff')
+  if (m[1] === 'png') return at(0, '\x89PNG\r\n\x1a\n')
+  if (m[1] === 'gif') return at(0, 'GIF87a') || at(0, 'GIF89a')
+  return at(0, 'RIFF') && at(8, 'WEBP')
+}
+const img = (v, max = 1_000_000) => (typeof v === 'string' && v.length <= max && IMG.test(v) && realPicture(v) ? v : null)
+
+/** A link people can open: https only, a real host name, no "user:password@" and no backslashes. */
+function webLink(v) {
+  if (typeof v !== 'string' || v.length > 300 || /[\s"'<>\\]/.test(v)) return null
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' && !u.username && !u.password && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname) ? u.href : null
+  } catch {
+    return null
+  }
+}
+/** Someone's party: only Pulse's own party pages (a Cloudflare quick tunnel and a random code). */
+const partyLink = (v) => (typeof v === 'string' && /^https:\/\/[a-z0-9-]{1,63}\.trycloudflare\.com\/p\/([0-9a-f]{8}|[0-9a-f]{16})$/.test(v) ? v : null)
+
+/** A name as it looks: lower case, no accents or spaces, look-alike letters and digits made the
+ *  same ("Nix", "nix", "Νix" with a Greek N and "N1X" all come out as "nlx"). */
+const LOOK = {
+  а: 'a', в: 'b', е: 'e', ё: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x', і: 'l', ї: 'l', ј: 'j', ѕ: 's', ԁ: 'd', ԛ: 'q', ԝ: 'w',
+  α: 'a', β: 'b', ε: 'e', η: 'n', ι: 'l', κ: 'k', μ: 'u', ν: 'v', ο: 'o', ρ: 'p', τ: 't', υ: 'u', χ: 'x', ω: 'w', ζ: 'z',
+  0: 'o', 1: 'l', 2: 'z', 3: 'e', 4: 'a', 5: 's', 6: 'b', 7: 't', 8: 'b', 9: 'g', '@': 'a', $: 's', '!': 'l', '|': 'l', i: 'l', ɡ: 'g', ı: 'l', ł: 'l', ø: 'o', đ: 'd', ß: 'ss'
+}
+// capitals first: a Greek "Ν" looks like N, though its small letter looks like v
+const UPPER = { Α: 'A', Β: 'B', Ε: 'E', Ζ: 'Z', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Υ: 'Y', Χ: 'X', А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', Х: 'X', І: 'I', Ј: 'J', Ѕ: 'S' }
+const skeleton = (v) =>
+  [...[...String(v ?? '').normalize('NFKD')].map((c) => UPPER[c] ?? c).join('').toLowerCase().replace(/[\u0300-\u036f]/g, '')]
+    .map((c) => LOOK[c] ?? c)
+    .join('')
+    .replace(/[^a-z0-9]/g, '')
+
+/** A few requests a minute per person (in this copy of the server; Cloudflare runs a few, so the
+ *  real limit is a little higher, which is fine: it's against floods, not normal use). */
+const hits = new Map()
+function tooMany(key, limit, windowMs) {
+  const now = Date.now()
+  const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs)
+  const over = list.length >= limit
+  if (!over) list.push(now)
+  hits.set(key, list)
+  if (hits.size > 20_000) hits.clear()
+  return over
+}
+const slowDown = () => json(429, { error: 'Too many requests. Try again in a minute.' })
 const color = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : null)
 const spId = (v) => (typeof v === 'string' && /^[A-Za-z0-9]{10,40}$/.test(v) ? v : '')
 const item = (x) => ({ id: spId(x?.id), uri: str(x?.uri, 80), name: str(x?.name, 200), subtitle: str(x?.subtitle, 200), image: img(x?.image, 200_000) })
@@ -88,7 +155,7 @@ function clean(id, body) {
     tagline: str(p.tagline, 80),
     links: (Array.isArray(p.links) ? p.links : [])
       .slice(0, 6)
-      .map((l) => (typeof l?.url === 'string' && /^https:\/\/[^\s"'<>]{3,300}$/.test(l.url) ? { url: l.url } : null))
+      .map((l) => (webLink(l?.url) ? { url: webLink(l.url) } : null))
       .filter(Boolean),
     anthem: p.anthem && spId(p.anthem.id) ? item(p.anthem) : null,
     bannerY: Number.isFinite(p.bannerY) ? Math.max(0, Math.min(100, Math.round(p.bannerY))) : 50,
@@ -108,8 +175,9 @@ function clean(id, body) {
 
 const tokenCache = new Map()
 
-async function whoIs(req, env) {
-  const m = /^Bearer\s+(\S{20,600})$/.exec(req.headers.get('authorization') || '')
+/** Whose Spotify sign-in this is: { id, name } (their Spotify name), or null. */
+async function who(req, env) {
+  const m = /^Bearer\s+([A-Za-z0-9._~+/=-]{20,600})$/.exec(req.headers.get('authorization') || '')
   if (!m) return null
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1]))
   const key = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -124,8 +192,9 @@ async function whoIs(req, env) {
     tokenCache.set(key, hit)
   }
   if (env) await markSeen(env, hit.id, hit.name)
-  return hit.id
+  return hit
 }
+const whoIs = async (req, env) => (await who(req, env))?.id ?? null
 
 /** Pulse just talked to the server for this person: they keep their Pulse badge for another
  *  30 days (written at most once an hour per person). */
@@ -192,6 +261,7 @@ async function friendsRoute(req, env, path) {
 
   const m = /^\/v1\/friends\/(follow|unfollow|dismiss)$/.exec(path)
   if (!m || req.method !== 'POST') return json(404, { error: 'Not found' })
+  if (tooMany(`follow:${me}`, 30, 60_000)) return slowDown()
   const body = await req.json().catch(() => ({}))
   const other = typeof body?.id === 'string' ? body.id : ''
   if (!ID.test(other) || other === me) return json(400, { error: 'Bad request' })
@@ -234,7 +304,7 @@ function cleanNow(b) {
     positionMs: Number.isFinite(b?.positionMs) ? Math.max(0, Math.round(b.positionMs)) : 0,
     paused: !!b?.paused,
     // their party link, when they have one on (others can join it)
-    party: typeof b?.party === 'string' && /^https:\/\/[^\s"'<>]{4,300}$/.test(b.party) ? b.party : null,
+    party: partyLink(b?.party),
     // who they're listening along with (that person sees it)
     with: typeof b?.with === 'string' && ID.test(b.with) ? b.with : null
   }
@@ -259,6 +329,7 @@ async function nowRoute(req, env, path) {
   const me = await whoIs(req, env)
   if (!me) return json(401, { error: 'Sign in with Spotify again.' })
   if (path === '/v1/now' && req.method === 'PUT') {
+    if (tooMany(`now:${me}`, 40, 60_000)) return slowDown()
     await hub(env, 'PUT', { id: me, now: cleanNow(await req.json().catch(() => ({}))) })
     // the answer says who listens along with you right now
     return json(200, { ok: true, listeners: await hub(env, 'LISTENERS', { id: me }) })
@@ -269,6 +340,7 @@ async function nowRoute(req, env, path) {
   // Listening together: whoever listens along with someone can steer the music (play a song,
   // skip, pause, jump); the host's Pulse picks the requests up and plays them.
   if (path === '/v1/control' && req.method === 'POST') {
+    if (tooMany(`ctrl:${me}`, 60, 60_000)) return slowDown()
     const b = await req.json().catch(() => ({}))
     const to = typeof b?.to === 'string' && ID.test(b.to) ? b.to : null
     const action = cleanControl(b?.action)
@@ -482,12 +554,18 @@ export class Presence {
 async function handle(req, env) {
   const u = new URL(req.url)
   const path = u.pathname.replace(/\/+$/, '')
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown'
+  // only a profile (with its pictures) is big; everything else fits in a few kilobytes
+  const size = Number(req.headers.get('content-length') || 0)
+  if (size > (path === '/v1/me' ? MAX_BODY : 64 * 1024)) return json(413, { error: 'Too big.' })
 
   if (path === '/v1/health') return json(200, { ok: true, profiles: Object.keys(await readIndex(env)).length })
 
   if (path === '/v1/me' && (req.method === 'PUT' || req.method === 'DELETE')) {
-    const id = await whoIs(req, env)
-    if (!id) return json(401, { error: 'Sign in with Spotify again.' })
+    const me = await who(req, env)
+    if (!me) return json(401, { error: 'Sign in with Spotify again.' })
+    const id = me.id
+    if (tooMany(`me:${id}`, 20, 10 * 60_000)) return slowDown()
     if (req.method === 'DELETE') {
       await env.PULSE.delete(`p:${id}`)
       await hub(env, 'index.del', { id })
@@ -502,6 +580,13 @@ async function handle(req, env) {
       return json(400, { error: 'Bad request' })
     }
     const p = clean(id, body)
+    // A name of your own can't look like someone else's ("Nix" vs "N1x" or "Νix" with a Greek
+    // letter); your own Spotify name is always fine.
+    const look = skeleton(p.displayName)
+    if (look && look !== skeleton(me.name) && look !== skeleton(id)) {
+      const taken = Object.values(await readIndex(env)).some((e) => e.id !== id && (skeleton(e.displayName) === look || skeleton(e.id) === look))
+      if (taken) return json(409, { error: 'Someone on Pulse already goes by a name like that. Pick another one.' })
+    }
     await env.PULSE.put(`p:${id}`, JSON.stringify(p))
     await hub(env, 'index.set', { entry: { id, displayName: p.displayName, thumb: p.thumb, updatedAt: p.updatedAt } })
     return json(200, { ok: true, updatedAt: p.updatedAt })
@@ -548,6 +633,7 @@ async function handle(req, env) {
   }
 
   if (path === '/v1/lookup' && req.method === 'POST') {
+    if (tooMany(`lookup:${ip}`, 60, 60_000)) return slowDown()
     const body = await req.json().catch(() => ({}))
     const ids = (Array.isArray(body?.ids) ? body.ids : []).slice(0, 100).filter((x) => typeof x === 'string' && ID.test(x))
     const index = ids.length ? await readIndex(env) : {}
@@ -555,6 +641,7 @@ async function handle(req, env) {
   }
 
   if (path === '/v1/search' && req.method === 'GET') {
+    if (tooMany(`search:${ip}`, 60, 60_000)) return slowDown()
     const q = norm(u.searchParams.get('q')).replace(/^@/, '').slice(0, 60)
     if (q.length < 2) return json(200, { users: [] })
     const found = []

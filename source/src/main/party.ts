@@ -4,7 +4,8 @@
 // address, so only people who got the link can join.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { networkInterfaces } from 'node:os'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { cleanText } from '@shared/text'
 import type { WebContents } from 'electron'
 import { getAccessToken } from './auth'
 import type { PartyControl, PartyQueueItem, PartyState, PartyTrack, PlaybackSnapshot } from '@shared/types'
@@ -83,14 +84,56 @@ function lanAddress(): string {
   return (priv ?? ok[0])?.address ?? '127.0.0.1'
 }
 
+// The party page may only load its own script and styles, Google's fonts and Spotify's covers,
+// and talk to this party; nothing can show it inside another page.
+const PAGE_POLICY = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline' https://fonts.googleapis.com",
+  'font-src https://fonts.gstatic.com',
+  'img-src https://i.scdn.co https://*.scdn.co https://*.spotifycdn.com data:',
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'"
+].join('; ')
+
 function send(res: ServerResponse, status: number, body: unknown, type = 'application/json'): void {
   const data = type === 'application/json' ? JSON.stringify(body) : String(body)
   res.writeHead(status, {
     'Content-Type': `${type}; charset=utf-8`,
     'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff'
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': type === 'text/html' ? PAGE_POLICY : "default-src 'none'; frame-ancestors 'none'"
   })
   res.end(data)
+}
+
+/** Who a request comes from. Through the tunnel every visit arrives from this computer, and
+ *  Cloudflare says who it really is; on the home network that header could be made up, so it
+ *  only counts for visits through the tunnel. */
+function visitor(req: IncomingMessage): string {
+  const from = req.socket.remoteAddress ?? ''
+  const viaTunnel = from === '127.0.0.1' || from === '::1' || from === '::ffff:127.0.0.1'
+  const cf = req.headers['cf-connecting-ip']
+  return viaTunnel && typeof cf === 'string' && cf ? cf : from
+}
+
+/** Is this the party's code? (compared in constant time, so timing can't give it away) */
+function rightCode(given: string | undefined): boolean {
+  if (!code || !given) return false
+  const a = Buffer.from(given)
+  const b = Buffer.from(code)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/** The rate limit maps only need the last few seconds; drop the rest now and then. */
+function prune(map: Map<string, number>): void {
+  if (map.size < 500) return
+  const cut = Date.now() - 60_000
+  for (const [k, t] of map) if (t < cut) map.delete(k)
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -230,16 +273,12 @@ function toControl(b: Record<string, unknown>): PartyControl | null {
   }
 }
 
-const cleanName = (s: unknown): string =>
-  String(s ?? '')
-    .replace(/[\u0000-\u001f<>]/g, '')
-    .trim()
-    .slice(0, 24) || 'Guest'
+const cleanName = (s: unknown): string => cleanText(String(s ?? '').replace(/[<>]/g, ''), 24) || 'Guest'
 
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const u = new URL(req.url ?? '/', 'http://x')
   const parts = u.pathname.split('/').filter(Boolean)
-  if (parts[0] !== 'p' || parts[1] !== code) return send(res, 404, 'Not found', 'text/plain')
+  if (parts[0] !== 'p' || !rightCode(parts[1])) return send(res, 404, 'Not found', 'text/plain')
   const route = parts.slice(2).join('/')
   if (route === '' && req.method === 'GET') return send(res, 200, partyPage(), 'text/html')
   if (endedAt) {
@@ -268,9 +307,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (q.length < 2) return send(res, 200, { tracks: [] })
     // One search per second per phone is plenty and keeps Spotify happy.
     // behind the tunnel every visit comes from 127.0.0.1; Cloudflare passes the real address
-    const who = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '')
+    const who = visitor(req)
     if (Date.now() - (lastSearch.get(who) ?? 0) < 900) return send(res, 429, { error: 'slow down' })
     lastSearch.set(who, Date.now())
+    prune(lastSearch)
     try {
       return send(res, 200, { tracks: await search(q) })
     } catch (e) {
@@ -316,9 +356,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     } catch {
       return send(res, 400, { error: 'Bad request' })
     }
-    const who = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '')
+    const who = visitor(req)
     if (Date.now() - (lastVote.get(who) ?? 0) < 250) return send(res, 429, { error: 'Slow down a little.' })
     lastVote.set(who, Date.now())
+    prune(lastVote)
     if (!body.uri || !queue.some((q) => q.uri === body.uri))
       return send(res, 404, {
         error: 'That song isn’t in the queue any more.'
@@ -334,9 +375,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 400, { error: 'Bad request' })
     }
     // a few presses a second per phone, so a stuck finger can't skip through the whole queue
-    const who = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '')
+    const who = visitor(req)
     if (Date.now() - (lastControl.get(who) ?? 0) < 350) return send(res, 429, { error: 'Slow down a little.' })
     lastControl.set(who, Date.now())
+    prune(lastControl)
     const control = toControl(body)
     if (!control) return send(res, 400, { error: 'Bad request' })
     if (!host || host.isDestroyed()) return send(res, 503, { error: 'The party host is offline.' })
@@ -404,7 +446,8 @@ export async function startParty(sender: WebContents): Promise<PartyInfo> {
   if (endedAt) closeParty()
   host = sender
   if (server) return partyInfo()!
-  code = randomBytes(4).toString('hex')
+  // 16 random hex characters: nobody finds a party by trying addresses
+  code = randomBytes(8).toString('hex')
   const srv = createServer((req, res) => {
     handle(req, res).catch(() => send(res, 500, { error: 'Something went wrong.' }))
   })
