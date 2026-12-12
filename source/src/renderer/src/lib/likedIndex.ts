@@ -157,10 +157,22 @@ window.addEventListener('pulse:library-changed', (e) => {
   if (!cur) return
   const ids = new Set(uris.filter((u) => u.startsWith('spotify:track:')).map((u) => u.slice(14)))
   if (!ids.size) return
-  if (saved) set({ index: { ...cur, at: 0 } })
-  else set({ index: { ...cur, total: Math.max(0, cur.total - ids.size), items: cur.items.filter((t) => !ids.has(t.id)) } })
+  if (saved) {
+    // the event only has the song's address, so read the newest page of likes (one request,
+    // once for a quick run of likes) and the song shows up on its artist's page right away
+    set({ index: { ...cur, at: 0 } })
+    window.clearTimeout(likeTimer)
+    likeTimer = window.setTimeout(() => void refreshAfterLike(), 1200)
+  } else set({ index: { ...cur, total: Math.max(0, cur.total - ids.size), items: cur.items.filter((t) => !ids.has(t.id)) } })
   save()
 })
+
+let likeTimer = 0
+async function refreshAfterLike(): Promise<void> {
+  // a run already under way may have read the list before this like: wait for it, then look again
+  if (running) await running
+  await ensureLikedIndex()
+}
 
 /** Your liked songs by one artist (newest like first), and whether the whole list was checked. */
 export function useLikedByArtist(artistId: string): { tracks: STrack[]; complete: boolean } {

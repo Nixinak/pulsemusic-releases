@@ -274,6 +274,13 @@ export const useApp = create<AppState>((set, get) => ({
 
 export const currentRoute = (s: AppState): Route => s.history[s.index]
 
+// a song liked or unliked anywhere in Pulse (the heart in the player, a song's menu, an album or
+// artist page) reloads Liked Songs, so it's there in the order you liked it
+window.addEventListener('pulse:library-changed', (e) => {
+  const { uris } = (e as CustomEvent<{ uris: string[] }>).detail
+  if (uris.some((u) => u.startsWith('spotify:track:'))) useApp.getState().bumpLiked()
+})
+
 /** Your public playlists from your Spotify profile page, shaped like Web API playlists. */
 async function publicPlaylists(me: SUser | null): Promise<SPlaylist[]> {
   if (!me) return []

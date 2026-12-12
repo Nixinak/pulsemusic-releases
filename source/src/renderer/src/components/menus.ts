@@ -27,10 +27,7 @@ export function addToPlaylistItems(uris: string[]): MenuItem[] {
   ]
 }
 
-export function trackMenu(
-  t: STrack,
-  opts: { playlistId?: string; onRemoved?: () => void } = {}
-): MenuItem[] {
+export function trackMenu(t: STrack, opts: { playlistId?: string; onRemoved?: () => void } = {}): MenuItem[] {
   const app = useApp.getState()
   const items: MenuItem[] = [
     { label: 'Add to queue', onSelect: () => addToQueue(t) },
@@ -40,7 +37,6 @@ export function trackMenu(
       onSelect: async () => {
         try {
           await sp.saveToLibrary([t.uri])
-          app.bumpLiked()
           app.toast('Added to Liked Songs')
         } catch (e) {
           app.toast(errorText(e), 'error')
@@ -50,8 +46,7 @@ export function trackMenu(
     { label: '', separator: true }
   ]
   if (t.album?.id) items.push({ label: 'Go to album', onSelect: () => app.navigate({ name: 'album', id: t.album!.id }) })
-  if (t.artists[0]?.id)
-    items.push({ label: 'Go to artist', onSelect: () => app.navigate({ name: 'artist', id: t.artists[0].id }) })
+  if (t.artists[0]?.id) items.push({ label: 'Go to artist', onSelect: () => app.navigate({ name: 'artist', id: t.artists[0].id }) })
   items.push({
     label: 'Copy song link',
     onSelect: () => {

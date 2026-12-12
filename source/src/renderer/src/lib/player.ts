@@ -1585,7 +1585,6 @@ export async function toggleLike(): Promise<void> {
   try {
     if (liked) await sp.saveToLibrary([t.uri])
     else await sp.removeFromLibrary([t.uri])
-    useApp.getState().bumpLiked()
     toast(liked ? 'Added to Liked Songs' : 'Removed from Liked Songs')
   } catch (e) {
     // it didn't happen: put the heart back
