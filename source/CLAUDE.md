@@ -26,6 +26,7 @@ git commit --allow-empty -m "Release v<version> [release]" && git push origin ma
 ```
 
 - It releases the version in `source/package.json`. (Tags can't be pushed from a Claude session, hence the commit.)
+- Needs Actions secrets in pulsemusic-releases (EVS_ACCOUNT_NAME, EVS_PASSWD, MAIN_VITE_*). Nix sets them on the PC with `npm.cmd run release:secrets`.
 - Nix can also start it from the GitHub app: pulsemusic-releases > Actions > Release > Run workflow.
 - If that version is already released (e.g. from the PC), the run does nothing.
 - It takes about 15-25 minutes. This session can't read Actions (the proxy blocks it), so check the outcome through releases and issues:
