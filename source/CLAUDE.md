@@ -18,14 +18,15 @@ Nix's Windows desktop client for Spotify (Electron + React). UI, code, comments 
 
 ## Releasing (from the PC or from anywhere)
 
-On the PC Nix runs `npm.cmd run release`. Without the PC (e.g. from the phone), a GitHub Actions workflow in `pulsemusic-releases` (`.github/workflows/release.yml`) does the same on a Windows machine:
+On the PC Nix runs `npm.cmd run release`. Without the PC (e.g. from the phone), a GitHub Actions workflow in `pulsemusic-releases` (`.github/workflows/release.yml`) does the same on a Windows machine. It starts when the last commit pushed to `main` there has `[release]` in its message:
 
 ```sh
-cd pulsemusic-releases            # after pushing the version bump
-git tag v<version> && git push origin v<version>
+cd pulsemusic-releases            # after the version bump is committed and pushed
+git commit --allow-empty -m "Release v<version> [release]" && git push origin main
 ```
 
-- The tag must match `source/package.json`, or the run stops.
+- It releases the version in `source/package.json`. (Tags can't be pushed from a Claude session, hence the commit.)
+- Nix can also start it from the GitHub app: pulsemusic-releases > Actions > Release > Run workflow.
 - If that version is already released (e.g. from the PC), the run does nothing.
 - It takes about 15-25 minutes. This session can't read Actions (the proxy blocks it), so check the outcome through releases and issues:
   - done: `gh api repos/Nixinak/pulsemusic-releases/releases/tags/v<version> --jq '.assets[].name'` lists `PulseMusic-Setup.exe`, `.blockmap` and `latest.yml`

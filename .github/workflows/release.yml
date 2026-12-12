@@ -2,9 +2,10 @@
 # `npm.cmd run release` on Nix's PC: same build, same castLabs signing, same release with the
 # installer, its blockmap and latest.yml (which installed apps read to find updates).
 #
-# Starts when a version tag (v1.9.11) is pushed, or by hand from the Actions tab
-# ("Run workflow"), which releases the version in source/package.json.
-# When that version is already released (say, from the PC), it does nothing.
+# Starts when a commit whose message contains [release] is pushed to main (the last commit of
+# the push), or by hand from the Actions tab ("Run workflow"). Either way it releases the version
+# in source/package.json; when that version is already released (say, from the PC), it does
+# nothing.
 #
 # Secrets (Settings > Secrets and variables > Actions):
 #   EVS_ACCOUNT_NAME, EVS_PASSWD   castLabs EVS sign-in (without it Spotify refuses to play)
@@ -19,7 +20,7 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +33,7 @@ concurrency:
 
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -49,9 +51,6 @@ jobs:
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           "version=$version" >> $env:GITHUB_OUTPUT
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "The tag $($env:GITHUB_REF_NAME) doesn't match source/package.json ($version). Bump the version first."
-          }
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
           $out = $null
           try { $out = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v$version" } catch {}
