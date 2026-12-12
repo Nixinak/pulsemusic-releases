@@ -1,0 +1,120 @@
+# Builds Pulse Music on a Windows machine at GitHub and publishes it, exactly like
+# `npm.cmd run release` on Nix's PC: same build, same castLabs signing, same release with the
+# installer, its blockmap and latest.yml (which installed apps read to find updates).
+#
+# Starts when a version tag (v1.9.11) is pushed, or by hand from the Actions tab
+# ("Run workflow"), which releases the version in source/package.json.
+# When that version is already released (say, from the PC), it does nothing.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   EVS_ACCOUNT_NAME, EVS_PASSWD   castLabs EVS sign-in (without it Spotify refuses to play)
+#   MAIN_VITE_PULSE_SERVER         the same values as in .env.local on the PC; leave out
+#   MAIN_VITE_GENIUS_TOKEN         any that .env.local doesn't have
+#   MAIN_VITE_LASTFM_KEY
+#   MAIN_VITE_LASTFM_SECRET
+#
+# When something fails, an issue titled "Release vX failed" holds the end of the log, so a
+# Claude session (which can read issues but not Actions logs) can see what went wrong.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: source
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Which version, and is it out already?
+        id: check
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "The tag $($env:GITHUB_REF_NAME) doesn't match source/package.json ($version). Bump the version first."
+          }
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $out = $null
+          try { $out = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v$version" } catch {}
+          if ($out -and $out.assets.name -contains 'latest.yml') {
+            Write-Output "Pulse Music $version is already released, nothing to do."
+            "skip=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "skip=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.skip == 'false'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.skip == 'false'
+        with:
+          python-version: '3.12'
+
+      - name: Settings baked into the app (.env.local)
+        if: steps.check.outputs.skip == 'false'
+        env:
+          MAIN_VITE_PULSE_SERVER: ${{ secrets.MAIN_VITE_PULSE_SERVER }}
+          MAIN_VITE_GENIUS_TOKEN: ${{ secrets.MAIN_VITE_GENIUS_TOKEN }}
+          MAIN_VITE_LASTFM_KEY: ${{ secrets.MAIN_VITE_LASTFM_KEY }}
+          MAIN_VITE_LASTFM_SECRET: ${{ secrets.MAIN_VITE_LASTFM_SECRET }}
+        run: |
+          $lines = foreach ($k in 'MAIN_VITE_PULSE_SERVER', 'MAIN_VITE_GENIUS_TOKEN', 'MAIN_VITE_LASTFM_KEY', 'MAIN_VITE_LASTFM_SECRET') {
+            $v = [Environment]::GetEnvironmentVariable($k)
+            if ($v) { "$k=$v" }
+          }
+          if (-not ($lines -match '^MAIN_VITE_PULSE_SERVER=')) { throw 'The secret MAIN_VITE_PULSE_SERVER is missing (Settings > Secrets and variables > Actions).' }
+          Set-Content -Path .env.local -Value $lines -Encoding utf8NoBOM
+          Write-Output "Wrote $($lines.Count) settings."
+
+      - name: Sign in to castLabs EVS
+        if: steps.check.outputs.skip == 'false'
+        env:
+          EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+          EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
+        run: |
+          if (-not $env:EVS_ACCOUNT_NAME -or -not $env:EVS_PASSWD) { throw 'The secrets EVS_ACCOUNT_NAME and EVS_PASSWD are missing.' }
+          py -3 -m pip install --quiet --upgrade castlabs-evs
+          py -3 -m castlabs_evs.account -n reauth -A $env:EVS_ACCOUNT_NAME -P $env:EVS_PASSWD
+          if ($LASTEXITCODE) { throw 'castLabs EVS sign-in failed.' }
+
+      - name: Install
+        if: steps.check.outputs.skip == 'false'
+        run: npm ci *>&1 | Tee-Object -FilePath ../build.log -Append; if ($LASTEXITCODE) { exit 1 }
+
+      - name: Build and publish (npm run release)
+        if: steps.check.outputs.skip == 'false'
+        run: npm run release *>&1 | Tee-Object -FilePath ../build.log -Append; if ($LASTEXITCODE) { exit 1 }
+
+      - name: Report a failure as an issue
+        if: failure()
+        run: |
+          $version = '${{ steps.check.outputs.version }}'
+          $log = if (Test-Path ../build.log) { (Get-Content ../build.log -Tail 80) -join "`n" } else { '(no build log: it failed before the build, see the run)' }
+          $body = "The release run failed: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID`n`nEnd of the log:`n``````n$log`n``````"
+          $payload = @{ title = "Release v$version failed"; body = $body } | ConvertTo-Json
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          Invoke-RestMethod -Method Post -Headers $headers -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/issues" -Body ([Text.Encoding]::UTF8.GetBytes($payload)) -ContentType 'application/json; charset=utf-8' | Out-Null

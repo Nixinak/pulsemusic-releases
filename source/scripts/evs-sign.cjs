@@ -9,7 +9,9 @@ exports.default = async function evsSign(context) {
   try {
     execSync(`${python} -m castlabs_evs.vmp sign-pkg "${dir}"`, { stdio: 'inherit' })
     console.log('[evs] signed\n')
-  } catch {
+  } catch (e) {
+    // at GitHub nobody reads the warning: stop instead of publishing an installer that can't play
+    if (process.env.CI) throw new Error('[evs] VMP signing failed, so nothing is published.', { cause: e })
     console.warn(
       '\n[evs] WARNING: VMP signing failed. The installer will be built, but Spotify playback\n' +
         '      will not work in it. Run "npm run evs:setup" once, then build again.\n'
